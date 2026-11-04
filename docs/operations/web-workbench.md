@@ -1,14 +1,14 @@
 # 功能操作与人工校验
 
-前端只有 AI、空间、任务三个一级入口。登录位于业务 Shell 之前；账户与 QQ 绑定从头像打开。Run、文件、Task 和 HTML Artifact 在当前页面的 Inspector 中查看；面板内部返回可回到父对象。切页保留对话草稿，退出和账户切换清空账户内状态。交互契约见[Web 前端](../architecture/web-ui.md)，验证范围见[测试指南](../development/testing.md)。
+本文按功能说明当前操作与人工校验，不规定下一版的布局、入口位置或详情容器。表中的 URL 用于定位当前实现；UI 重构先读[前端地图](../reference/frontend-map.md)。切页保留对话草稿，退出和账户切换清空账户内状态。业务约束见[Web 契约](../architecture/web-ui.md)，验证范围见[测试指南](../development/testing.md)。
 
 | 入口 | 主要操作 |
 | --- | --- |
-| AI：`#/ai`、`#/ai/{conversationId}` | 对话、历史分页、附件、快速/深度策略、取消/重试；Header 管理资料、生成 HTML、按编号核实 Run。消息行查看执行与 HTML。 |
+| AI：`#/ai`、`#/ai/{conversationId}` | 对话、历史分页、附件、快速/深度策略、取消/重试；管理资料、生成 HTML、按编号核实 Run，查看消息对应的执行与 HTML。 |
 | 空间：`#/workspace?dir={nodeId}` | 目录、上传、搜索、文件 Inspector、版本、改名/移动、保留空间与来源；为明确选中的对话或任务管理权限。 |
 | 任务：`#/tasks?bucket=attention&type=all` | 四桶筛选；创建/修订提醒、研究或通用工作；计划、预算、投递、成果验收、使用资料与局部收件箱。`work={workId}` 打开指定任务。 |
 | 上下文 Inspector：`inspect=run:{id}`、`file:{id}`、`artifact:{id}` | 执行详情与高级诊断、文件内容与版本、HTML 预览/版本/修改/下载/保存；打开对象仍须服务器验证权限。 |
-| 头像 → 账户设置 | 账户资料、QQ 绑定和退出；QQ 引导可跳过。 |
+| 账户设置 | 账户资料、QQ 绑定和退出；QQ 引导可跳过。 |
 
 ## 源代码入口（AGPL）
 
@@ -20,7 +20,7 @@ HpAgent 以 AGPL-3.0-or-later 授权（含移植自 rhine-lock 的认证页场�
 
 认证页资源在 `/identity/` 下，在登录或启用特效的会话恢复时按需加载。公网反代链路很窄时，3D 场景要等主包和 Three 分块下载完才出现，此前页面显示纯色背景。
 
-旧 `#chat`、`#files`、`#works`、`#research` 地址兼容迁移到三个入口。旧 `#artifacts` / `#diagnostics` 没有明确对象时回到 AI；`#account` 打开账户设置。URL 只携带对象标识与布局枚举。
+旧 `#chat`、`#files`、`#works`、`#research` 地址兼容迁移到三个入口。旧 `#artifacts` / `#diagnostics` 没有明确对象时回到 AI；`#account` 打开账户设置。URL 只携带对象标识与允许的枚举，不携带凭据或表单正文。
 
 ## 新建目录与长期资料
 
@@ -52,6 +52,6 @@ HpAgent 以 AGPL-3.0-or-later 授权（含移植自 rhine-lock 的认证页场�
 
 ## 执行诊断
 
-从消息执行块或 Task 的某次执行打开 Run Inspector；AI Header 与 Task 高级详情也可输入已有编号。先查看失败 code / message / retryable，再切到高级诊断查看 Trace、Model Input 和日志。历史 Run 不被当前聊天流抢占；Model Input 仍受账户可见范围限制。诊断没有独立一级入口。
+从消息执行块或 Task 的某次执行打开 Run Inspector；AI Header 与 Task 高级详情也可输入已有编号。先查看失败 code / message / retryable，再切到高级诊断查看 Trace、Model Input 和日志。历史 Run 不被当前聊天流抢占；Model Input 仍受账户可见范围限制。查看诊断时保持真实 Run 来源与权限检查。
 
 文件与页面验收可使用[浏览器回归](../development/testing.md)。这些测试由真实 API / PostgreSQL / Redis 与测试执行器组成；真实模型、QQ 和生产恢复验收要另行执行。已知恢复限制见[执行与恢复](../architecture/execution.md)。

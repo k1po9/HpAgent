@@ -23,7 +23,8 @@ import { ReadingPresentation } from "../../components/mercury/readingPresentatio
 import { MercuryLayer } from "../../components/mercury/MercuryLayer";
 import { emptyConversationUi, useConversationUi } from "../../store/conversationUi";
 import { Button, Flex, Spinner, Text } from "@radix-ui/themes";
-import { FileText, Paperclip, Send, Sparkles, Square, UserRound, X } from "lucide-react";
+import { Tooltip } from "@lobehub/ui";
+import { FileText, Paperclip, Send, Square, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { HpFile, HpMessage, HpRun } from "../../api/types";
@@ -32,7 +33,8 @@ import { WorkMessageItems } from "../../components/tasks/WorkMessageItems";
 import { useHpThreadRuntime } from "./runtime";
 import { ArtifactMessageItems } from "../../components/artifact/ArtifactMessageItems";
 import { deriveComposerActionPhase } from "../../components/input-action/policy";
-import { useMotionAllowed } from "../../components/motion/preference";
+import { animateSpatial, useMotionAllowed } from "../../components/motion/preference";
+import { TurnRuler } from "../../components/conversation/TurnRuler";
 import type { UploadAttachment } from "../../store/workbench";
 
 export interface HpThreadProps {
@@ -82,11 +84,16 @@ function HpTextPart({ text }: { text: string }) {
 
 function HpMessageView({
   filesByMessageId,
+  ordinals,
+  statuses,
   runsByMessageId,
   htmlMessageIds,
   onSaveFile,
 }: {
   filesByMessageId: Record<string, HpFile[]>;
+  ordinals: Record<string, number>;
+  /** Authoritative message status; `pending` shows the live block cursor, nothing else does. */
+  statuses: Record<string, HpMessage["status"]>;
   runsByMessageId: Record<string, string>;
   htmlMessageIds: Set<string>;
   onSaveFile?: (file: HpFile) => void;
@@ -96,17 +103,22 @@ function HpMessageView({
   const canBuild = htmlMessageIds.has(message.id);
   const hasTime = message.createdAt && Number.isFinite(message.createdAt.getTime());
   return (
-    <MessagePrimitive.Root className="hp-msg" data-message-id={message.id} data-role={message.role}>
-      <MessagePrimitive.If user>
-        <span className="hp-msg__marker hp-msg__marker--user" aria-hidden="true">
-          <UserRound size={22} />
-        </span>
-      </MessagePrimitive.If>
-      <MessagePrimitive.If assistant>
-        <span className="hp-msg__marker hp-msg__marker--assistant" aria-hidden="true">
-          <Sparkles size={16} className="hp-assistant-glyph" aria-hidden="true" />
-        </span>
-      </MessagePrimitive.If>
+    <MessagePrimitive.Root
+      className="hp-msg"
+      data-message-id={message.id}
+      data-role={message.role}
+      data-status={statuses[message.id]}
+    >
+      {/* The record's margin note: a filing number within the loaded page and a role code. */}
+      <span
+        className={`hp-msg__marker hp-msg__marker--${message.role === "user" ? "user" : "assistant"}`}
+        aria-hidden="true"
+      >
+        <b className="hp-msg__ordinal">
+          {ordinals[message.id] ? String(ordinals[message.id]).padStart(2, "0") : "--"}
+        </b>
+        <span className="hp-msg__code">{message.role === "user" ? "OPERATOR" : "HPAGENT"}</span>
+      </span>
       <div className="hp-msg__body">
         <div className="hp-msg__meta">
           <span>{message.role === "assistant" ? "HpAgent" : "你"}</span>
@@ -303,6 +315,24 @@ export function HpThread({
     readingRun = transit.frame.run,
     readingHasMore = transit.frame.hasMore;
   const composerInput = useRef<HTMLTextAreaElement>(null);
+  const composerForm = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const form = composerForm.current;
+    if (!form || typeof ResizeObserver === "undefined") return;
+    let height = form.getBoundingClientRect().height;
+    const observer = new ResizeObserver(() => {
+      const next = form.getBoundingClientRect().height;
+      if (next === height) return;
+      height = next;
+      const el = viewport.current;
+      if (!el || el.closest("[hidden], [inert]")) return;
+      // A taller slab never hides the last line; a reader scrolled up stays where they are.
+      if (useConversationUi.getState().entries[conversationKey]?.atBottom !== false)
+        el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, [conversationKey, viewport]);
   useLayoutEffect(() => fitComposerInput(composerInput.current), [draft.text, conversationKey]);
   useLayoutEffect(() => {
     const input = composerInput.current;
@@ -465,6 +495,28 @@ export function HpThread({
   const filesByMessageId = Object.fromEntries(
     readingMessages.map((message) => [message.message_id, message.files ?? []]),
   );
+  const ordinals = Object.fromEntries(
+    readingMessages.map((message, index) => [message.message_id, index + 1]),
+  );
+  const statuses = Object.fromEntries(
+    readingMessages.map((message) => [message.message_id, message.status]),
+  );
+  // Turning to another file: the record presses in once. Purely presentational, never gating.
+  const pressedKey = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const region = readingRegion.current;
+    if (!region || pressedKey.current === transit.frame.key) return;
+    pressedKey.current = transit.frame.key;
+    return animateSpatial(
+      region,
+      [
+        { opacity: 0, transform: "translateY(9px)", filter: "blur(1.6px)" },
+        { opacity: 1, transform: "none", filter: "none" },
+      ],
+      560,
+      "cubic-bezier(0.33, 1, 0.68, 1)",
+    );
+  }, [transit.frame.key, readingRegion]);
   const foldControl = (
     <button
       ref={readingControl}
@@ -553,6 +605,11 @@ export function HpThread({
             >
               <ThreadPrimitive.Empty>
                 <div className="hp-thread-empty">
+                  <span className="hp-empty-plate" aria-hidden="true">
+                    <span className="hp-empty-plate__tab">NEW FILE</span>
+                    <b>01</b>
+                    <span>MAIN · DIALOGUE</span>
+                  </span>
                   <Text as="p" size="5" weight="bold">
                     把想法，推进一步。
                   </Text>
@@ -561,12 +618,22 @@ export function HpThread({
                       ? "输入问题，或添加资料与 HpAgent 一起开始。"
                       : "输入问题，与 HpAgent 一起开始。"}
                   </p>
+                  <ul className="hp-empty-keys" aria-label="输入快捷键">
+                    <li>
+                      <kbd>ENTER</kbd>发送
+                    </li>
+                    <li>
+                      <kbd>SHIFT + ENTER</kbd>换行
+                    </li>
+                  </ul>
                 </div>
               </ThreadPrimitive.Empty>
               <ThreadPrimitive.Messages>
                 {() => (
                   <HpMessageView
                     filesByMessageId={filesByMessageId}
+                    ordinals={ordinals}
+                    statuses={statuses}
                     htmlMessageIds={
                       new Set(
                         readingMessages
@@ -593,6 +660,12 @@ export function HpThread({
                   (m) => m.role === "assistant" && m.produced_by_run_id === readingRun.run_id,
                 ) && <ExecutionBlock runId={readingRun.run_id} />}
             </ThreadPrimitive.Viewport>
+            <TurnRuler
+              messages={readingMessages}
+              viewport={viewport}
+              liveRunId={running ? (readingRun?.run_id ?? null) : null}
+              hasMore={Boolean(readingHasMore)}
+            />
             {!draft.atBottom &&
               draft.anchorMessageId &&
               !readingMessages.some((m) => m.message_id === draft.anchorMessageId) &&
@@ -622,6 +695,7 @@ export function HpThread({
           </div>
         )}
         <form
+          ref={composerForm}
           className="hp-composer"
           data-action-phase={actionPhase}
           data-action-motion={motionAllowed}
@@ -738,44 +812,49 @@ export function HpThread({
             {composerContext}
             <div className="hp-composer__submit">
               {composerMode}
-              <button
-                type={running ? "button" : "submit"}
-                className={`hp-composer__action ${running ? "hp-composer__cancel" : "hp-composer__send"}`}
-                data-state={running ? "stop" : "send"}
-                onPointerEnter={(event) => {
-                  if (event.pointerType === "mouse") interact({ pointerIntent: true });
-                }}
-                onPointerLeave={() => interact({ pointerIntent: false })}
-                onPointerCancel={() => interact({ pointerIntent: false })}
-                onFocus={(event) =>
-                  interact({ sendFocus: event.currentTarget.matches(":focus-visible") })
-                }
-                onBlur={() => interact({ sendFocus: false })}
-                aria-label={
-                  running
-                    ? stopping || activeRun?.status === "cancelling"
-                      ? "正在停止…"
-                      : "停止"
-                    : "发送"
-                }
-                title={running ? "停止当前执行" : "发送消息"}
-                disabled={
-                  running
-                    ? stopping || activeRun?.status === "cancelling"
-                    : sendDisabled || submitting || !draft.text.trim()
-                }
-                onClick={running ? onCancel : undefined}
+              <Tooltip
+                title={running ? "停止当前执行" : "发送消息 · Enter"}
+                placement="top"
+                classNames={{ root: "hp-dossier-tooltip" }}
               >
-                {running ? (
-                  stopping || activeRun?.status === "cancelling" ? (
-                    <Spinner size="1" />
+                <button
+                  type={running ? "button" : "submit"}
+                  className={`hp-composer__action ${running ? "hp-composer__cancel" : "hp-composer__send"}`}
+                  data-state={running ? "stop" : "send"}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType === "mouse") interact({ pointerIntent: true });
+                  }}
+                  onPointerLeave={() => interact({ pointerIntent: false })}
+                  onPointerCancel={() => interact({ pointerIntent: false })}
+                  onFocus={(event) =>
+                    interact({ sendFocus: event.currentTarget.matches(":focus-visible") })
+                  }
+                  onBlur={() => interact({ sendFocus: false })}
+                  aria-label={
+                    running
+                      ? stopping || activeRun?.status === "cancelling"
+                        ? "正在停止…"
+                        : "停止"
+                      : "发送"
+                  }
+                  disabled={
+                    running
+                      ? stopping || activeRun?.status === "cancelling"
+                      : sendDisabled || submitting || !draft.text.trim()
+                  }
+                  onClick={running ? onCancel : undefined}
+                >
+                  {running ? (
+                    stopping || activeRun?.status === "cancelling" ? (
+                      <Spinner size="1" />
+                    ) : (
+                      <Square size={16} aria-hidden="true" />
+                    )
                   ) : (
-                    <Square size={16} aria-hidden="true" />
-                  )
-                ) : (
-                  <Send size={18} aria-hidden="true" />
-                )}
-              </button>
+                    <Send size={18} aria-hidden="true" />
+                  )}
+                </button>
+              </Tooltip>
             </div>
           </div>
         </form>

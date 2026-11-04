@@ -4,7 +4,7 @@
   min-height: 76px !important;
   padding: 14px 18px 12px 30px !important;
   gap: 8px;
-  background: #eef0f2;
+  background: #f2f1ed;
   box-shadow: none;
 }
 .hp-inspector--run > .hp-surface-header h2 {
@@ -29,18 +29,18 @@
   border: 0;
   background: transparent;
   box-shadow: none;
-  color: #586875;
+  color: #46474d;
 }
 .hp-inspector--run > .hp-surface-body {
   padding: 0 22px 24px;
-  background: #f0f2f4;
+  background: #f2f1ed;
   scrollbar-gutter: stable;
 }
 .hp-inspector--run .hp-run-inspector > .hp-inspector-tabs {
   margin: 0 0 20px;
   padding-top: 2px;
   gap: 6px;
-  border-bottom-color: #cfd5db;
+  border-bottom-color: #d6d3cc;
 }
 .hp-run-refresh {
   position: relative;
@@ -54,11 +54,11 @@
   width: max-content;
   max-width: min(260px, 70vw);
   padding: 8px 11px;
-  border: 1px solid #d3d9df;
-  border-radius: 8px;
-  background: #fafbfc;
-  box-shadow: 0 5px 18px #16212c12;
-  color: #45545f;
+  border: 1px solid #d6d3cc;
+  border-radius: 0;
+  background: #f8f7f3;
+  box-shadow: 0 5px 18px #11121412;
+  color: #46474d;
   font-size: 12px;
   font-weight: 400;
   line-height: 1.6;
@@ -69,7 +69,7 @@
   opacity: 1;
 }
 .hp-run-refresh[data-feedback="true"] .hp-run-refresh-button {
-  color: #a7422d;
+  color: #a84400;
 }
 .hp-run-refresh-button[aria-busy="true"] svg {
   animation: hp-run-refresh-turn 1s linear infinite;
@@ -96,8 +96,8 @@
   bottom: 16px;
   left: 0;
   width: 2px;
-  border-radius: 2px;
-  background: #a4b2bc;
+  border-radius: 0;
+  background: #b5b2ab;
   opacity: 0;
   transition: opacity 160ms ease;
 }
@@ -107,7 +107,7 @@
   opacity: 1;
 }
 .hp-run-resize[data-dragging="true"]::after {
-  background: var(--hp-brand-orange, #eb6044);
+  background: var(--hp-brand-orange, #e35d00);
 }
 body.hp-run-resizing,
 body.hp-run-resizing * {
@@ -163,7 +163,7 @@ body.hp-run-resizing * {
 .hp-run-title-pending {
   position: absolute;
   font-size: 14px;
-  color: #586875;
+  color: #46474d;
 }
 @media (min-width: 1280px) {
   .hp-inspector-exit--run {
@@ -182,10 +182,10 @@ body.hp-run-resizing * {
 
 .hp-inspector--run > .hp-surface-header h2 {
   flex: 0 1 auto;
-  border-radius: 5px;
+  border-radius: 0;
 }
 .hp-inspector--run > .hp-surface-header h2:focus-visible {
-  outline: 1px solid #b8c3cb;
+  outline: 1px solid #b5b2ab;
   outline-offset: 6px;
 }
 .hp-inspector--run .hp-run-reception > .hp-capture-dual .cap-ink {

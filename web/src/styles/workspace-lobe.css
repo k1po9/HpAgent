@@ -3,14 +3,14 @@
 .hp-workspace-sidebar--lobe,
 .hp-workspace-upload {
   --lobe-color-primary: var(--pf-accent);
-  --lobe-color-primary-hover: #d95136;
-  --lobe-color-primary-active: #b94025;
+  --lobe-color-primary-hover: #e35d00;
+  --lobe-color-primary-active: #a84400;
   --lobe-color-text: var(--hp-text);
   --lobe-color-text-secondary: var(--hp-muted);
   --lobe-color-bg-container: var(--pf-panel);
-  --lobe-color-border: #dbe1e6;
-  --lobe-color-border-secondary: #e9edf0;
-  --lobe-border-radius: 8px;
+  --lobe-color-border: #d6d3cc;
+  --lobe-color-border-secondary: #e7e5e1;
+  --lobe-border-radius: 0;
   --lobe-control-height: 36px;
   --lobe-font-family: Inter, system-ui, sans-serif;
 }
@@ -32,7 +32,7 @@
 }
 .hp-workspace-screen--lobe .lobe-button {
   min-height: 36px;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 13px;
   box-shadow: none;
 }
@@ -48,7 +48,7 @@
 .hp-workspace-upload .lobe-input,
 .hp-workspace-field .lobe-select__trigger {
   min-height: 38px;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--pf-panel);
   font-size: 13px;
   box-shadow: none;
@@ -87,7 +87,7 @@
   margin-top: 8px;
   padding: 12px 20px 20px;
   border: 1px solid var(--lobe-color-border);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--pf-panel);
 }
 .hp-workspace-filter-grid {
@@ -106,7 +106,7 @@
 .hp-workspace-file-table {
   overflow: hidden;
   border: 1px solid var(--lobe-color-border);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--pf-panel);
 }
 .hp-workspace-file-table table {
@@ -116,7 +116,7 @@
 }
 .hp-workspace-file-table th {
   padding: 13px 16px;
-  border-bottom: 1px solid #e6eaee;
+  border-bottom: 1px solid #e7e5e1;
   background: var(--pf-canvas);
   color: var(--hp-muted);
   font-size: 12px;
@@ -125,7 +125,7 @@
 .hp-workspace-file-table td {
   height: 57px;
   padding: 11px 16px;
-  border-bottom: 1px solid #eef1f4;
+  border-bottom: 1px solid #f2f1ed;
   vertical-align: middle;
   color: var(--hp-muted);
   font-size: 13px;
@@ -145,7 +145,7 @@
   gap: 10px;
   padding: 4px 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 0;
   color: var(--hp-text);
   font-size: 13px;
   font-weight: 500;
@@ -158,10 +158,10 @@
 }
 .hp-workspace-file-table .hp-file-name svg {
   flex-shrink: 0;
-  color: #7b8995;
+  color: #6b6964;
 }
 .hp-workspace-file-table .hp-file-name .hp-folder-icon {
-  color: #ba8b45;
+  color: #e35d00;
 }
 .hp-workspace-file-table .hp-file-details {
   min-height: 30px;
@@ -201,19 +201,19 @@
 .hp-workspace-all-files .lobe-list__item {
   min-height: 40px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 0;
   color: var(--hp-text);
   font-size: 13px;
 }
 .hp-workspace-all-files .lobe-list__item[aria-current] {
-  background: #fceee9;
+  background: #efe6dc;
   color: var(--hp-reading-accent);
   font-weight: 600;
 }
 .hp-workspace-file-count {
   min-width: 24px;
   padding: 2px 7px;
-  border-radius: 5px;
+  border-radius: 0;
   background: var(--pf-panel);
   color: var(--hp-muted);
   font-size: 12px;
@@ -228,12 +228,12 @@
 .hp-workspace-directory-tree .lobe-tree__node {
   min-height: 36px;
   margin: 3px 0;
-  border-radius: 8px;
+  border-radius: 0;
   color: var(--hp-text);
   font-size: 13px;
 }
 .hp-workspace-directory-tree .lobe-tree__node[aria-selected="true"] {
-  background: #fceee9;
+  background: #efe6dc;
   color: var(--hp-reading-accent);
   font-weight: 550;
 }
@@ -245,12 +245,12 @@
 .hp-workspace-upload.hp-surface {
   width: min(600px, calc(100vw - 32px));
   padding: 0;
-  border-radius: 14px;
+  border-radius: 0;
   background: var(--pf-panel);
 }
 .hp-workspace-upload .hp-surface-header {
   padding: 20px 24px;
-  border-bottom: 1px solid #edf0f3;
+  border-bottom: 1px solid #f2f1ed;
   background: var(--pf-panel);
 }
 .hp-workspace-upload .hp-surface-header h2 {
@@ -284,8 +284,8 @@
 }
 .hp-workspace-upload .lobe-upload {
   padding: 20px 14px;
-  border: 1px dashed #b8c4ce;
-  border-radius: 8px;
+  border: 1px dashed #b5b2ab;
+  border-radius: 0;
   background: var(--pf-canvas);
   text-align: center;
   overflow-wrap: anywhere;
@@ -299,13 +299,13 @@
 }
 .hp-workspace-upload .lobe-button {
   min-height: 40px;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 13px;
 }
 .hp-workspace-upload-history {
   margin: 0 24px 22px;
   padding-top: 10px;
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid #f2f1ed;
   color: var(--hp-muted);
   font-size: 13px;
 }

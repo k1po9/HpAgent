@@ -1,22 +1,22 @@
-# Web 前端架构与交互契约
+# Web 业务与数据契约
 
-本文维护当前产品与交互约束。操作见[功能指南](../operations/web-workbench.md)，环境与覆盖边界见[测试指南](../development/testing.md)。
+本文维护与视觉方案无关的账户、命令、查询、权限和结果语义。代码定位先读[前端地图](../reference/frontend-map.md)。主题、布局、组件库、导航形式、断点和动画均可重新设计；本文的组件名只用于定位当前实现，不要求保留其呈现形式。操作见[功能指南](../operations/web-workbench.md)，环境与覆盖边界见[测试指南](../development/testing.md)。
 
-## 入口、布局和路由
+## 身份与路由
 
-身份恢复由 `App` / `LoginForm` 处理；checking、error 和 signedOut 阶段不挂载业务内容。认证后 `AppShell` 固定为 AppRail、ContextSidebar、MainCanvas、可选 Inspector 四区。
+身份恢复由 `App` / `LoginForm` 处理；checking、error 和 signedOut 阶段不挂载业务内容。当前业务界面由 `AppShell` 组装。
 
-| 一级入口 | 路由与上下文                                      | 主要能力                                                            |
+| 当前功能 | 路由与上下文                                      | 主要能力                                                            |
 | -------- | ------------------------------------------------- | ------------------------------------------------------------------- |
 | AI       | `#/ai`、`#/ai/{conversationId}`                   | 对话、消息、附件、快速/深度策略、执行块、资料授权和 HTML 生成。     |
 | 空间     | `#/workspace?dir={nodeId}`                        | 目录、搜索、上传、文件详情、版本、来源及明确主体授权。              |
 | 任务     | `#/tasks?bucket=attention&type=all&work={workId}` | Work 四桶、提醒/研究/通用类型、计划、预算、投递、成果和局部收件箱。 |
 
-账户设置与 QQ 绑定从头像打开。Artifact、Trace、Model Input 和 Research 内容在对象上下文中打开。`inspect=run:{id}` / `artifact:{id}` / `file:{id}` / `task:{id}` 指定唯一 Inspector，版本和页签使用 `version` / `tab` 参数；打开对象仍须服务端核实账户权限。
+账户设置、QQ 绑定、Artifact、Trace、Model Input 和 Research 内容须保持可达。当前 `inspect=run:{id}` / `artifact:{id}` / `file:{id}` / `task:{id}` 标识所选详情对象，版本和页签使用 `version` / `tab` 参数；打开对象仍须服务端核实账户权限。导航改造需处理已有深链兼容。
 
-`store/shell.ts` 是路由与显示权威：集中 parse/serialize、push/replace、对象 origin、最多五层内部返回栈和导航 token。旧 `#chat` / `#files` / `#works` / `#research` 规范化到三个入口；旧成果和诊断地址缺少明确对象时返回 AI。URL 仅保存标识和允许的枚举，表单内容和凭据不写入 URL。
+`store/shell.ts` 当前集中管理路由与对象选择：parse/serialize、push/replace、对象 origin、最多五层内部返回栈和导航 token。旧 `#chat` / `#files` / `#works` / `#research` 规范化到三个入口；旧成果和诊断地址缺少明确对象时返回 AI。URL 仅保存标识和允许的枚举，表单内容和凭据不写入 URL。
 
-`Surface` 统一侧栏、sheet 与 dialog 的 Esc、inert、Tab 圈定和焦点返回；上层局部弹窗暂挂父层，关闭后返回首次打开它的触发元素；StrictMode effect 重放和断点切换不改写该元素。Inspector 的身份在断点变化时保持，iframe、草稿与请求不因布局切换重复创建。桌面宽度 ≥1280px 使用非模态侧栏；960～1279px 使用右侧 sheet，600～959px 接近全屏，<600px 全屏。Sidebar 还根据实际 Canvas / Inspector 所需宽度折叠。`styles.css` 的显式导入顺序是样式层叠入口；语义色、字号、间距、焦点与动效参数集中到 tokens，支持 reduced-motion。
+对象详情与弹出层须统一处理 Esc、inert、Tab 圈定和焦点返回；上层关闭后返回触发元素。组件重放和布局切换不得丢失焦点来源，或无故重建 iframe、草稿与请求。支持键盘和 reduced-motion；具体容器形式、断点与尺寸不属于业务契约。当前实现入口为 `components/shell/Surface.tsx`。
 
 ## UI 状态与领域状态
 
@@ -40,8 +40,6 @@ Run 概览与任务执行输出可按需读取能力成果，独立展示 outcom
 
 `store/workbench.ts` 保持对外 API，内部 `store/workbench/` 分为对话、附件、发送意图、Run 动作与监控。`context.ts` 共享账户/对象/查询世代及冻结意图；门面负责统一 reset，`runMonitor.ts` 集中释放 SSE、预算定时器和轮询等待，不在各模块重复维护生命周期。
 
-`styles/presentation/` 按调色、Shell、对话、Run、Surface、Composer、响应式和 Inspector 动效组织最终表现规则；导入顺序由 `styles.css` 固定。移动规则时保留层叠顺序。
-
 ## AI 对话与执行
 
 `ConversationSidebar` 使用 cursor 分页、日期分组和已加载标题筛选；`ConversationHeader` 改名使用版本检查，冲突保留输入。`HpThread` 复用同一 external-store runtime 渲染消息，受控 Composer 保留 IME、草稿、附件、历史锚点和底部跟随；快速映射 ReAct，深度映射 Plan-and-Execute。
@@ -56,7 +54,7 @@ Run SSE Gateway 先订阅并缓冲，再读取快照；snapshot 始终为第一�
 
 `WorkspaceScreen` / `WorkspaceSidebar` 展示树、直接子项和搜索分页；`FileInspector` 有预览、详情、版本历史、AI 使用范围。查询按账户和 key 共享去重，订阅者拥有独立视图资格，切主体或目录后拒绝旧响应。
 
-空间主页面使用 Lobe UI 的目录树、文件表格、路径导航、搜索和折叠筛选；「全部文件」显示当前空间文件数量，并与目录选中态互斥。两种导航均通过 Shell 的草稿保护后才切换，搜索继续使用服务端游标分页。上传弹窗保留原生 Surface；Lobe Upload 只接收选取或拖入的文件，上传、ready、保存、授权及恢复仍由原操作状态机推进。
+目录导航与文件查询切换须先通过未提交输入保护；搜索继续使用服务端游标分页。文件选取和拖入只是操作入口，上传、ready、保存、授权及恢复仍分别推进。
 
 保存、授权、输入引用是独立操作。所有者看到文件不等于 Agent 已授权，关联对话也不自动授权 Work。`GrantEditor` 复用 Conversation 与 Work adapter；目录递归必须显式选择，继承规则从源规则撤销。新增文件/权限在下一 Run 生效；撤权阻断冻结资源的后续访问，并立即清除受影响 Model Input 缓存，即使后续授权读回失败。
 
@@ -64,15 +62,15 @@ Run SSE Gateway 先订阅并缓冲，再读取快照；snapshot 始终为第一�
 
 `UploadToWorkspaceDialog` / `SaveToWorkspaceDialog` 固定一次意图与目标，分别恢复上传、ready、保存和授权。保存成功而授权失败只补授权；ready 内容遇到同名保存冲突保留内容并以新名称继续。版本操作意图保存在账户内存，关闭重开仍可用原 key 确认未知结果。impact 绑定对象、参数及 tree revision；过期重新预览与确认。版本写入仍执行 revision/hash CAS，冲突保留输入并允许另存。
 
-## 任务四桶与动作
+## Work 分类投影与动作
 
-`TaskScreen` / `TaskInspector` 使用 [`taskPresentation.ts`](../../web/src/components/tasks/taskPresentation.ts) 的同一纯投影，分类和 [`taskActions.ts`](../../web/src/components/tasks/taskActions.ts) 的动作资格分别判断。类型仅为提醒、研究、通用；`artifact_build` 归通用，展示 HTML 生成/修改。Inspector 页签为概览、成果与执行、使用资料、高级详情。
+`TaskScreen` / `TaskInspector` 使用 [`taskPresentation.ts`](../../web/src/components/tasks/taskPresentation.ts) 的同一纯投影，分类和 [`taskActions.ts`](../../web/src/components/tasks/taskActions.ts) 的动作资格分别判断。类型仅为提醒、研究、通用；`artifact_build` 归通用，展示 HTML 生成/修改。任务的概览、成果与执行、使用资料、高级详情须保持可达；分组与呈现方式可调整。
 
-任务控件使用 Lobe UI 6，经 [`TaskControls.tsx`](../../web/src/components/ui/TaskControls.tsx) 适配值、标签、原生提交与草稿标记；共享资料授权和保存表单仅在任务入口启用。页签导航使用 Lobe Tabs，已访问正文仍由 TaskPanel 保留，未访问页签不发请求。选择和勾选不会隐式提交；权限草稿离开保护、busy/uncertain、If-Match 与原幂等意图仍由原有 Shell/Store 管理。
+控件选择和勾选不会隐式提交；保留未提交权限草稿的离开保护、busy/uncertain、If-Match 与原幂等意图。按需加载内容，切换详情分组不得丢失已编辑输入。
 
-任务主页面的分类使用受路由控制的 Lobe List，卡片使用 Block，状态和数量使用 Tag / Badge；空态、同步错误与初始占位使用 Empty / Alert / Skeleton。分类选中态随 Shell 路由更新，卡片选中态随当前任务 Inspector 更新；点击、键盘焦点、菜单展开、busy 和 disabled 保留各自反馈，任务执行状态仍来自权威快照。刷新保留已加载卡片，任务动作完成时保留正在操作的卡片位置和主按钮身份。
+分类与对象选择需和导航状态一致；焦点、展开、busy 和 disabled 有可辨识反馈，任务执行状态来自权威快照。刷新保留已加载数据，任务动作不能因重渲染打断正在进行的操作。
 
-Shell、原生 Surface 与 Inspector 身份保持现有所有权。每个 Surface 内的 LobeBoundary 将下拉弹出层留在对应原生 dialog 内；菜单 Escape 不继续关闭 Inspector，菜单完全收起后才打开操作确认框。主题沿用 Paper Flame，任务样式在 `task-lobe.css` 中局部覆盖；原生控件规则排除 Lobe 控件，避免两套控件规则叠加。日期和每天时间仍保留原有时区转换，不改为浏览器本地时区解释。
+弹出菜单留在所属模态的焦点边界内；Escape 只关闭最上层，操作确认框在菜单关闭后打开。日期和每天时间保留明确时区转换，不改为浏览器本地时区解释。
 
 四桶为 `attention`（需要我处理）、`active`（进行中）、`waiting`（等待或已计划）、`ended`（已结束）。先保留 completed/stopped 终态；非终态异常结构显示状态待核实，仅允许查看/刷新；其余按以下优先级命中一次。
 
@@ -108,31 +106,25 @@ HTML 仍通过受限 sandbox / CSP 预览；下载保留 `.html`，空间保存�
 
 059 迁移撤销 API 对 `artifact_versions` 的 UPDATE；API 只 SELECT/INSERT，父 `artifacts` 的 UPDATE 保留用于行锁。Worker 保留发布所需 INSERT/UPDATE；账户过滤、组合外键与不可变 provenance 分别承担隔离和结果约束，表级授权不能替代它们。
 
-## 视觉、阅读与会话切换
+## 输入、阅读与异步呈现
 
-Paper Flame 使用冷瓷灰与少量焰橙的语义 tokens；评审控制及候选参数不进入产品构建。导航、反馈与动效观察已获准事实，不能提前改变领域状态。请求获准后才执行接力，排队、运行、失败、停止保留真实含义。
+导航、反馈与动画只能观察已获准事实，不能提前改变领域状态；排队、运行、失败和停止保持真实含义。对象查询和数据加载不得依赖动画抵达。切换对象、布局或内容分组时保护草稿、IME、附件、消息阅读锚点和底部跟随；呈现策略不得覆盖目标对象的真实执行状态。
 
-四类 Inspector 立即请求，数据就绪与实际抵达分别门控；抵达前显示中性头部。同对象页签、展开、版本保持身份，关闭按钮真实关闭，Escape 作用于最高层，dirty guard 获准前不导航。
+当前阅读收纳是本地表现：仅已确认终态的 Run，或已完成加载且无 Run 时可用；pending/unknown/queued/running/cancelling、错误、加载与忙状态不能借此掩盖。若保留此功能，提交获准后先恢复阅读再发送，服务端新事实到来时恢复显示，手动恢复不额外拉取数据。收纳不写 URL 或 localStorage，hidden/inert 阶段不更新阅读事实；重构也可替换这套呈现。
 
-会话切换与阅读收纳共用 Mercury 时间轴：omega=8.5×speed，默认 speed=0.35，hostTempo=2；两方向端点均按时间轴收束，不压缩数据等待。粒子固定 320 个身份，以进度和速度可逆推进，真实跨栏抵达对应 Conversation 条目。保留单 Composer、真实消息 DOM、草稿/附件/IME；目标活跃执行优先。渲染 DPR 上限 1.5，低档为 1，超过 180ms 的长帧安全降级；产品不提供速度设置。
-
-阅读收纳只在已确认终态的 active Run，或已完成加载且无 Run 时可用。pending/unknown/queued/running/cancelling、错误、加载和忙状态都不能收纳。提交 guard 获准后先恢复阅读再发送，不额外聚焦或发请求；新消息引用/服务端事实变化自动恢复。手动恢复不拉取数据，保持阅读锚点或贴底；hidden/inert 阶段的滚动不更新阅读事实。收纳状态仅属本地生命周期，不写 URL 或 localStorage。
-
-窄屏（Mercury 使用 960px 边界）、减动、隐藏/恢复、宿主失联、快切、resize、modal、长帧和渲染异常要收敛至真实状态并清理资源；旧 timer/arrival 不得覆盖新对象，空闲不保持 RAF。具体实现位于 `components/mercury`、`components/shell` 及相邻测试。真机 IME/软键盘/读屏、其他浏览器与长期堆分析需要独立验证，不能从本机静态或单元检查推断。
+减动、隐藏/恢复、快切、resize、modal、宿主失联、长帧和渲染异常需收敛到真实状态并清理资源；旧 timer/回调不得覆盖新对象，空闲不保持 RAF。真机 IME/软键盘/读屏、其他浏览器与长期堆分析需要独立验证，不能从本机静态或单元检查推断。
 
 ## 执行详情与诊断
 
-桌面 ≥1280px 的 Run Inspector 可拖动左边界：默认宽 460px，最小 360px、最大 880px，主 Canvas 至少 600px，实际可用宽度继续约束上限。分隔条命中宽 12px，键盘步长 16px、Shift 48px、Home/End 到边界；拖动使用 pointer capture。宽度仅在当前会话内存保留，resize 不重建 DOM、查询或页签。关闭命中区 40×40px，退出期间保留宽度；其他对象和窄屏不继承拖宽行为。
+刷新执行详情时更新 Run 快照；高级诊断还刷新 Trace 并使 Model Input 正文缓存失效，资料/审批等独立资源各自刷新。刷新与内容分组切换不改变所选对象身份。
 
-标题工具栏刷新 Run 快照；高级诊断还刷新 Trace 并使 Model Input 正文缓存失效，资料/审批等独立资源各自刷新。标题保留抵达身份，页签切换不伪装成新对象打开。
-
-概览原始回复显示完整 Markdown 字符文本，不摘要、不二次渲染、不折叠；具可访问名称，独立可聚焦滚动区最大高 440px。时间线按真实事件相对 created_at、end/sample_at 定位，等待灰、执行橙、成功绿；零时长合并，不补假宽、不移动点解决文字碰撞。跨日显示日期，缺失/倒序/非法时间标未知，不能当 0。活动且可见时按秒更新采样，隐藏停止、终态停止；位置不表示完成百分比。
+原始回复须可读取完整内容，保留可访问名称和键盘滚动。时间信息来自真实事件与 created_at、end/sample_at；不补假时长，跨日保留日期，缺失/倒序/非法时间标未知，不能当 0。活动且可见时更新采样，隐藏和终态停止；时间位置不表示完成百分比。
 
 Run 序号来自账号及真实 Conversation/Work 来源内按 created_at/run_id 排序的授权 PG 查询，不按消息数或前端缓存计数；重试新 Run 有新序号，缺失显示“本次执行”。
 
 用量聚合以 run_budgets 为准；请求尝试以 run_usage_ledger 的 settled/inflight/released 事实计数，可能包含重试/fallback 与发送前释放。Snapshot/Trace 数量不是调用数；单次调用只按真实 model_call_id 关联。Trace 可能只保留最终响应，缺少的用量、关联或耗时明确显示未知，不猜 token 拆分、供应商延迟或任意 90% 告警线。最终结算、当前预留与预算强制边界分别解释。
 
-Trace 节点选择与折叠独立，刷新/调宽保留状态；多根/深树按真实层级截断，详情仍可读完整节点。只有 snapshot_id 可打开 Model Input，不另发输入列表查询。执行中才有运行装饰，终态与减动静止。总跨度用起止差，不累加可能重叠的节点耗时。实现见 `components/run`、`components/trace`、`store/runInspector.ts` 及相邻测试。
+Trace 节点选择与折叠独立，刷新/调宽保留状态；多根/深树按真实层级截断，详情仍可读完整节点。只有 snapshot_id 可打开 Model Input，不另发输入列表查询。总跨度用起止差，不累加可能重叠的节点耗时。实现见 `components/run`、`components/trace`、`store/runInspector.ts` 及相邻测试。
 
 Main 的 accept_work/revise_work 向模型公开嵌套 requirement 字段，schema_version 位于 spec、timing、deliverable_policy 和 resource_requests 项内，不能放在 requirement 顶层；required 保存必须绑定有效目录 UUID 并保留必需 workspace_saved 验收条件。业务仍严格校验，参数失败返回精确反馈。当前对话已选且有效授权的目录元数据单独进入 Main 上下文，不因文件候选只列文件而遗漏；这些元数据不把对话权限复制给 Work。只有文字路径时沿现有目录选择和授权入口补充。Main 参数失败且没有已提交委托回执时，最终消息明确显示「委托未建立」；修正成功后显示正常回复，任务入口仍只来自已提交 Work 的查询投影。
 
@@ -140,7 +132,7 @@ Main 的 accept_work/revise_work 向模型公开嵌套 requirement 字段，sche
 执行诊断的只读 API 是 `GET /api/v1/runs/{run_id}/diagnostics`，复用登录账户过滤；
 无登录返回 401，非本人或不存在的 Run 返回 404。响应 schema_version=1，包含 Run、
 executions、operations 和 model_attempts；每个列表独立限制 100 行并报告 truncated。
-这不改变现有 Inspector 的展示与状态判定。
+诊断查询不改变 Run 或 Work 的状态判定。
 
 Run 的 failure_code 只返回规范错误代码，不返回失败正文。
 Operation 行携带 run_id/execution_id/operation_id、登记的 attempt_no/fencing_token、

@@ -15,30 +15,30 @@
  * Pure paint and spacing: never change route, gates, frame, title capture, or controls.
  */
 .hp-inspector {
-  --pi-bg: #f4f6f8;
-  --pi-paper: #ffffff;
-  --pi-field: #f1f4f7;
-  --pi-cloud: #ebf1f5;
-  --pi-ink: #202a34;
-  --pi-muted: #5d6f7b;
-  --pi-line: rgba(47, 67, 81, 0.13);
-  --pi-hairline: rgba(47, 67, 81, 0.1);
-  --pi-orange: #eb6044;
-  --pi-accent: #cf482d;
-  --pi-action: #b94025;
-  --pi-soft: #fdede8;
-  --pi-ok: #1c755d;
-  --pi-bad: #b42318;
-  --pi-warn: #8a580e;
-  --pi-soft-shadow: 0 8px 24px rgba(15, 35, 55, 0.025);
+  --pi-bg: #f2f1ed;
+  --pi-paper: #f8f7f3;
+  --pi-field: #f2f1ed;
+  --pi-cloud: #f2f1ed;
+  --pi-ink: #111214;
+  --pi-muted: #46474d;
+  --pi-line: rgb(44 36 24 / 0.13);
+  --pi-hairline: rgb(44 36 24 / 0.1);
+  --pi-orange: #e35d00;
+  --pi-accent: #111214;
+  --pi-action: #111214;
+  --pi-soft: rgb(17 18 20 / 6%);
+  --pi-ok: #111214;
+  --pi-bad: #a84400;
+  --pi-warn: #a84400;
+  --pi-soft-shadow: 0 8px 24px rgb(44 36 24 / 0.025);
   color: var(--pi-ink);
   background: var(--pi-bg);
 }
 /* The title capture / filament geometry is deliberately left untouched. */
 .hp-inspector > .hp-surface-header {
-  background: #fafbfc;
+  background: #f8f7f3;
   border-bottom: 1px solid var(--pi-line);
-  box-shadow: 0 2px 13px rgba(22, 33, 44, 0.022);
+  box-shadow: 0 2px 13px rgb(44 36 24 / 0.022);
 }
 .hp-inspector > .hp-surface-header h2 {
   color: var(--pi-ink);
@@ -47,10 +47,10 @@
   margin-left: auto;
 }
 .hp-inspector .hp-inspector-expand {
-  border-radius: 10px;
-  background: #fff;
-  border-color: #d7e0e7;
-  color: #455c6b;
+  border-radius: 0;
+  background: #f8f7f3;
+  border-color: #d6d3cc;
+  color: #46474d;
   font-weight: 550;
   transition:
     background-color 0.18s,
@@ -60,17 +60,17 @@
 .hp-inspector .hp-inspector-expand[aria-pressed="true"] {
   color: var(--pi-accent);
   background: var(--pi-soft);
-  border-color: #edcbbf;
+  border-color: #d9c2a8;
 }
 .hp-inspector .hp-inspector-expand:hover:not(:disabled) {
-  background: #eef3f6;
-  border-color: #a9bdc9;
+  background: #f2f1ed;
+  border-color: #b5b2ab;
 }
 .hp-inspector
   > .hp-surface-header
   > button:where(:not([class*="lobe-"])):not(.hp-inspector-expand) {
-  border-radius: 9px;
-  color: #5d7180;
+  border-radius: 0;
+  color: #46474d;
   transition:
     background-color 0.16s,
     color 0.16s;
@@ -78,7 +78,7 @@
 .hp-inspector
   > .hp-surface-header
   > button:where(:not([class*="lobe-"])):not(.hp-inspector-expand):hover:not(:disabled) {
-  background: #e9eff3;
+  background: #f2f1ed;
   color: var(--pi-ink);
 }
 .hp-inspector > .hp-surface-body {
@@ -121,7 +121,7 @@
   flex-wrap: nowrap;
   gap: 3px;
   align-items: stretch;
-  border-bottom: 1px solid #d7e1e7;
+  border-bottom: 1px solid #d6d3cc;
   margin: 10px 0 12px;
   padding-bottom: 0;
 }
@@ -133,9 +133,9 @@
   min-height: 44px;
   background: transparent;
   border: 0;
-  border-radius: 9px 9px 0 0;
+  border-radius: 0;
   box-shadow: none;
-  color: #5a6d7b;
+  color: #46474d;
   line-height: 1.36;
   font-size: 12px;
   font-weight: 520;
@@ -150,7 +150,7 @@
   .hp-inspector-tabs
   button:where(:not([class*="lobe-"]))[role="tab"]:hover:not(:disabled) {
   color: var(--pi-ink);
-  background: #eaf0f3;
+  background: #f2f1ed;
 }
 .hp-inspector
   .hp-inspector-tabs
@@ -163,17 +163,17 @@
 .hp-inspector .hp-inspector-tab-indicator {
   height: 2px;
   background: var(--pi-orange);
-  border-radius: 2px;
+  border-radius: 0;
 }
 /* Quiet controls: the meaningful primary CTA remains the single warm action. */
 .hp-inspector
   :is(.hp-run-inspector, .hp-file-inspector, .hp-task-inspector, .hp-artifact-inspector)
   button:where(:not([class*="lobe-"])):not([role="tab"]):not(.hp-artifact-save):not(.hp-run-detail),
 .hp-inspector .hp-run-origin-action {
-  border-radius: 9px;
-  border-color: #d4e0e7;
-  color: #324858;
-  background: #fff;
+  border-radius: 0;
+  border-color: #d6d3cc;
+  color: #111214;
+  background: #f8f7f3;
   font-size: 12.5px;
   font-weight: 560;
   min-height: 36px;
@@ -189,8 +189,8 @@
   button:where(:not([class*="lobe-"])):not([role="tab"]):not(.hp-artifact-save):hover:not(
     :disabled
   ) {
-  background: #f0f4f7;
-  border-color: #b9c9d3;
+  background: #f2f1ed;
+  border-color: #b5b2ab;
   color: var(--pi-ink);
 }
 .hp-inspector
@@ -222,11 +222,11 @@
     summary,
     a
   ):focus-visible {
-  outline: 2px solid var(--pi-action, #b94025);
+  outline: 2px solid var(--pi-action, #a84400);
   outline-offset: 3px;
 }
 .hp-inspector :is(a, [role="link"]) {
-  color: #a83e29;
+  color: #a84400;
   text-underline-offset: 3px;
 }
 .hp-inspector
@@ -235,10 +235,10 @@
     select:where(:not([class*="lobe-"])),
     textarea:where(:not([class*="lobe-"]))
   ) {
-  background: #fff;
+  background: #f8f7f3;
   color: var(--pi-ink);
-  border: 1px solid #c9d7e0;
-  border-radius: 10px;
+  border: 1px solid #d6d3cc;
+  border-radius: 0;
   padding: 9px 11px;
   min-height: 38px;
   font-size: 13px;
@@ -257,12 +257,12 @@
 }
 .hp-inspector fieldset {
   border: 1px solid var(--pi-line);
-  border-radius: 12px;
+  border-radius: 0;
   padding: 11px 13px;
   background: var(--pi-paper);
 }
 .hp-inspector legend {
-  color: #405563;
+  color: #46474d;
   font-weight: 660;
   padding: 0 5px;
 }
@@ -270,8 +270,8 @@
 .hp-inspector .hp-inspector-card,
 .hp-inspector .hp-artifact-history li {
   background: var(--pi-paper);
-  border: 1px solid #dce5eb;
-  border-radius: 15px;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
   box-shadow: var(--pi-soft-shadow);
 }
 .hp-inspector .hp-inspector-card {
@@ -280,7 +280,7 @@
 }
 .hp-inspector .hp-inspector-card > :is(h3, h4) {
   margin-top: 0;
-  color: #293c49;
+  color: #111214;
   font-weight: 715;
 }
 .hp-inspector .hp-inspector-card p {
@@ -292,9 +292,9 @@
 }
 .hp-inspector [role="alert"]:not(button:where(:not([class*="lobe-"]))),
 .hp-inspector .hp-trace-warning {
-  border-left: 3px solid #bb4c3e;
-  background: #fff3f0;
-  border-radius: 4px 10px 10px 4px;
+  border-left: 3px solid #e35d00;
+  background: #f8f7f3;
+  border-radius: 0;
   padding: 9px 11px;
 }
 .hp-inspector :is([role="status"], .hp-muted) {
@@ -307,10 +307,10 @@
 .hp-inspector .hp-trace-detail pre,
 .hp-inspector .hp-task-report pre {
   padding: 13px 14px;
-  background: #edf2f5;
-  border: 1px solid #dbe5ec;
-  border-radius: 10px;
-  color: #293f4d;
+  background: #f2f1ed;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
+  color: #111214;
   line-height: 1.6;
   font-size: 12px;
   white-space: pre-wrap;
@@ -321,28 +321,28 @@
 }
 .hp-inspector details > summary {
   padding: 8px 3px;
-  color: #40596a;
+  color: #46474d;
   font-weight: 640;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: 0;
 }
 .hp-inspector details[open] > summary {
-  color: #a83e29;
+  color: #a84400;
 }
 .hp-inspector details > summary:hover {
-  background: #eaf0f4;
+  background: #f2f1ed;
 }
 /* RUN / the established state pictograms and colors remain authoritative. */
 .hp-inspector .hp-run-inspector .hp-inspector-card {
-  border-color: #dce5eb !important;
-  border-radius: 15px !important;
+  border-color: #e7e5e1 !important;
+  border-radius: 0 !important;
   padding: 17px !important;
   gap: 12px !important;
-  background: #fff !important;
+  background: #f8f7f3 !important;
   box-shadow: var(--pi-soft-shadow) !important;
 }
 .hp-inspector .hp-run-inspector .hp-inspector-card > h3 {
-  color: #273d4b;
+  color: #111214;
 }
 .hp-inspector .hp-run-inspector > .hp-run-sync {
   display: block;
@@ -355,9 +355,9 @@
   font-size: 12px;
 }
 .hp-inspector .hp-vitality-facts {
-  background: #f2f6f8;
-  border: 1px solid #e0e9ee;
-  border-radius: 12px;
+  background: #f2f1ed;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
   padding: 12px;
   gap: 10px;
 }
@@ -365,16 +365,16 @@
   align-items: baseline;
 }
 .hp-inspector .hp-vitality-facts dt {
-  color: #596e7d;
+  color: #46474d;
 }
 .hp-inspector .hp-vitality-facts dd {
-  color: #293f4d;
+  color: #111214;
   font-weight: 680;
 }
 .hp-inspector .hp-run-result {
   max-height: 300px;
   padding: 14px 0 13px;
-  color: #344a58;
+  color: #111214;
   line-height: 1.72;
   background: transparent;
 }
@@ -389,13 +389,13 @@
   color: var(--pi-muted);
 }
 .hp-inspector .hp-run-timestamps dd {
-  color: #2b4050;
+  color: #111214;
   font-weight: 520;
   font-variant-numeric: tabular-nums;
 }
 .hp-inspector .hp-run-origin-action,
 .hp-inspector .hp-run-approvals-action {
-  color: #416478;
+  color: #46474d;
   text-decoration: none;
   font-weight: 630;
 }
@@ -406,9 +406,9 @@
 .hp-inspector .hp-trace-tree-wrap,
 .hp-inspector .hp-trace-detail {
   min-width: 0;
-  border: 1px solid #dce5eb;
+  border: 1px solid #e7e5e1;
   background: var(--pi-paper);
-  border-radius: 12px;
+  border-radius: 0;
   overflow: auto;
 }
 .hp-inspector .hp-trace-header {
@@ -421,17 +421,17 @@
   gap: 6px;
 }
 .hp-inspector .hp-trace-tree__row {
-  border-radius: 8px;
+  border-radius: 0;
   min-width: 0;
   transition: background-color 0.15s;
 }
 .hp-inspector .hp-trace-tree__row:hover {
-  background: #f2f6f8;
+  background: #f2f1ed;
 }
 .hp-inspector .hp-trace-tree__row[aria-selected="true"],
 .hp-inspector .hp-trace-tree__row[data-selected="true"] {
-  background: #fceee9;
-  box-shadow: inset 3px 0 0 #cf482d;
+  background: #efe6dc;
+  box-shadow: inset 3px 0 0 #e35d00;
 }
 .hp-inspector :is(.hp-trace-tree__name, .hp-trace-detail__metadata, .hp-trace-tree__duration) {
   overflow-wrap: anywhere;
@@ -450,19 +450,19 @@
   color: var(--pi-bad);
 }
 .hp-inspector :is(.hp-trace-status--running, .hp-trace-status--cancelled) {
-  color: #48677a;
+  color: #46474d;
 }
 .hp-inspector :is(progress, meter) {
-  accent-color: #a4b8c4;
+  accent-color: #b5b2ab;
   max-width: 100%;
 }
 .hp-inspector progress::-webkit-progress-bar {
-  background: #e5edf2;
-  border-radius: 99px;
+  background: #e7e5e1;
+  border-radius: 0;
 }
 .hp-inspector progress::-webkit-progress-value {
-  background: #7294a8;
-  border-radius: 99px;
+  background: #6b6964;
+  border-radius: 0;
 }
 /* ARTIFACT / the preview iframe is never moved or rebuilt. */
 .hp-inspector--artifact > .hp-surface-body {
@@ -471,14 +471,14 @@
 .hp-inspector .hp-artifact-heading {
   padding: 17px 16px 12px;
   gap: 11px;
-  background: #f8fafb;
-  border-bottom: 1px solid #e3eaf0;
+  background: #f8f7f3;
+  border-bottom: 1px solid #e7e5e1;
 }
 .hp-inspector .hp-artifact-heading-icon {
-  color: #587282;
-  background: #e9f0f4;
-  border: 1px solid #d6e3ea;
-  border-radius: 12px;
+  color: #46474d;
+  background: #f2f1ed;
+  border: 1px solid #d6d3cc;
+  border-radius: 0;
 }
 .hp-inspector .hp-artifact-heading h3 {
   font-size: 16px;
@@ -497,7 +497,7 @@
   flex: none;
   padding: 0 13px;
   margin: 0;
-  background: #f8fafb;
+  background: #f8f7f3;
   gap: 3px;
 }
 .hp-inspector .hp-artifact-content {
@@ -506,35 +506,35 @@
 }
 .hp-inspector .hp-artifact-origin,
 .hp-inspector .hp-artifact-notice {
-  border: 1px solid #dbe5eb;
-  border-left: 3px solid #90adbc;
-  background: #f9fbfc;
+  border: 1px solid #e7e5e1;
+  border-left: 3px solid #6b6964;
+  background: #f8f7f3;
   padding: 11px 13px;
-  border-radius: 5px 11px 11px 5px;
+  border-radius: 0;
   font-size: 12.5px;
-  color: #435869;
+  color: #46474d;
 }
 .hp-inspector .hp-artifact-notice--error {
-  border-color: #f1c9c2;
-  border-left-color: #b42318;
-  background: #fff3f0;
+  border-color: #d9c2a8;
+  border-left-color: #a84400;
+  background: #f8f7f3;
   color: var(--pi-bad);
 }
 .hp-inspector .hp-artifact-inspector .hp-artifact-preview {
-  border-radius: 12px;
-  background: #fff;
+  border-radius: 0;
+  background: #f8f7f3;
   padding: 5px;
-  border: 1px solid #d9e4ea;
-  box-shadow: 0 10px 25px #142e4010;
+  border: 1px solid #d6d3cc;
+  box-shadow: 0 10px 25px #11121410;
 }
 .hp-inspector .hp-artifact-inspector .hp-artifact-preview iframe {
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   box-shadow: none;
 }
 .hp-inspector .hp-artifact-toolbar {
-  background: #fbfcfd;
-  border-top: 1px solid #dce6ed;
+  background: #f8f7f3;
+  border-top: 1px solid #e7e5e1;
   padding: 11px 16px max(12px, env(safe-area-inset-bottom));
   gap: 7px;
 }
@@ -544,24 +544,24 @@
 .hp-inspector .hp-artifact-toolbar .hp-artifact-save {
   background: var(--pi-action);
   border-color: var(--pi-action);
-  color: #fff;
+  color: #f8f7f3;
   font-weight: 680;
 }
 .hp-inspector .hp-artifact-toolbar .hp-artifact-save:hover:not(:disabled) {
-  background: #a93620;
-  border-color: #a93620;
-  color: #fff;
+  background: #a84400;
+  border-color: #a84400;
+  color: #f8f7f3;
 }
 .hp-inspector .hp-artifact-history {
   gap: 10px;
 }
 .hp-inspector .hp-artifact-history li {
   padding: 14px 15px;
-  border-color: #dbe5eb;
+  border-color: #e7e5e1;
 }
 .hp-inspector .hp-artifact-history button:where(:not([class*="lobe-"]))[aria-current="true"] {
   background: var(--pi-soft);
-  border-color: #e8b7a8;
+  border-color: #d9c2a8;
   color: var(--pi-accent);
   font-weight: 720;
 }
@@ -577,40 +577,40 @@
   padding-bottom: 10px;
 }
 .hp-inspector .hp-artifact-composer {
-  background: #fff;
-  border-color: #dce5eb;
-  border-radius: 13px;
+  background: #f8f7f3;
+  border-color: #e7e5e1;
+  border-radius: 0;
   padding: 15px;
   gap: 10px;
 }
 .hp-inspector .hp-artifact-composer textarea:where(:not([class*="lobe-"])) {
-  background: #f9fbfc;
-  border-color: #cbdce5;
+  background: #f8f7f3;
+  border-color: #d6d3cc;
 }
 .hp-inspector .hp-artifact-state {
-  background: #f9fbfc;
-  border: 1px dashed #bdcdd7;
-  border-radius: 13px;
+  background: #f8f7f3;
+  border: 1px dashed #b5b2ab;
+  border-radius: 0;
   padding: 24px 15px;
   color: var(--pi-muted);
 }
 .hp-inspector .hp-artifact-state[role="alert"] {
-  background: #fff4f1;
-  border-color: #e7ada4;
+  background: #f8f7f3;
+  border-color: #d9c2a8;
   color: var(--pi-bad);
 }
 /* FILE / readable records and permissions with no false "success" coloring. */
 .hp-inspector .hp-file-inspector > h3 {
   margin: 7px 0 4px;
-  color: #263b48;
+  color: #111214;
   font-size: 17px;
   font-weight: 735;
 }
 .hp-inspector .hp-file-inspector .hp-object-path {
   display: block;
-  background: #eaf0f4;
-  color: #465f6f;
-  border-radius: 9px;
+  background: #f2f1ed;
+  color: #46474d;
+  border-radius: 0;
   padding: 7px 10px;
   margin: 4px 0 13px;
   font-size: 12px;
@@ -619,9 +619,9 @@
 .hp-inspector .hp-file-inspector dl {
   grid-template-columns: minmax(64px, 80px) minmax(0, 1fr);
   padding: 13px 14px;
-  background: #fff;
-  border: 1px solid #dce5eb;
-  border-radius: 13px;
+  background: #f8f7f3;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
   gap: 10px 13px;
   margin-top: 12px;
 }
@@ -629,15 +629,15 @@
   font-weight: 530;
 }
 .hp-inspector .hp-file-preview {
-  background: #fff;
-  border: 1px solid #dce5eb;
-  border-radius: 12px;
+  background: #f8f7f3;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
   padding: 15px;
   line-height: 1.8;
-  color: #314656;
+  color: #111214;
 }
 .hp-inspector .hp-file-preview :is(h1, h2, h3) {
-  color: #263b49;
+  color: #111214;
 }
 .hp-inspector .hp-file-actions {
   display: flex;
@@ -651,10 +651,10 @@
   margin-block: 15px;
 }
 .hp-inspector .hp-file-inspector section[aria-label] > :is(h3, h4) {
-  color: #304c5b;
+  color: #111214;
 }
 .hp-inspector .hp-file-inspector input:where(:not([class*="lobe-"]))[type="checkbox"] {
-  accent-color: #b94025;
+  accent-color: #a84400;
 }
 /* TASK / clearer distinction between intent, evidence, and next actions. */
 .hp-inspector .hp-task-inspector > h3 {
@@ -662,17 +662,17 @@
   line-height: 1.42;
   font-weight: 745;
   margin: 7px 0 5px;
-  color: #263b48;
+  color: #111214;
 }
 .hp-inspector .hp-task-inspector > p:first-of-type {
   margin: 0 0 12px;
-  color: #5e7280;
+  color: #46474d;
   font-size: 12px;
 }
 .hp-inspector .hp-task-inspector .hp-inspector-card {
   margin-top: 12px;
   padding: 15px;
-  border-radius: 14px;
+  border-radius: 0;
 }
 .hp-inspector .hp-task-inspector :is(.hp-task-outputs, .hp-task-resources) {
   min-width: 0;
@@ -684,9 +684,9 @@
   padding: 13px 0;
 }
 .hp-inspector .hp-task-inspector .hp-task-report {
-  background: #fff;
-  border: 1px solid #dce5eb;
-  border-radius: 12px;
+  background: #f8f7f3;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
   padding: 14px;
 }
 .hp-inspector .hp-task-report table {
@@ -694,20 +694,20 @@
   font-size: 12px;
 }
 .hp-inspector .hp-task-report th {
-  background: #f1f5f7;
-  color: #405767;
+  background: #f2f1ed;
+  color: #46474d;
 }
 .hp-inspector .hp-task-report :is(th, td) {
-  border: 1px solid #dce5eb;
+  border: 1px solid #e7e5e1;
   padding: 7px 8px;
 }
 .hp-inspector .hp-task-inspector dl {
   grid-template-columns: minmax(84px, 38%) minmax(0, 1fr);
   padding: 12px;
   gap: 8px 11px;
-  background: #fff;
-  border: 1px solid #dce5eb;
-  border-radius: 12px;
+  background: #f8f7f3;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
 }
 .hp-inspector .hp-task-inspector dd {
   overflow-wrap: anywhere;
@@ -722,7 +722,7 @@
 .hp-inspector .hp-task-inspector form label {
   display: grid;
   gap: 6px;
-  color: #435a69;
+  color: #46474d;
   font-weight: 550;
 }
 /* Real task control actions retain their data-action semantics. */
@@ -732,9 +732,9 @@
 .hp-inspector
   .hp-task-actions
   button:where(:not([class*="lobe-"]))[data-action="resume"]:not(:disabled) {
-  background: #b94025;
-  color: #fff;
-  border-color: #b94025;
+  background: #a84400;
+  color: #f8f7f3;
+  border-color: #a84400;
   font-weight: 680;
 }
 .hp-inspector
@@ -743,39 +743,39 @@
 .hp-inspector
   .hp-task-actions
   button:where(:not([class*="lobe-"]))[data-action="resume"]:hover:not(:disabled) {
-  background: #a93620;
-  border-color: #a93620;
-  color: #fff;
+  background: #a84400;
+  border-color: #a84400;
+  color: #f8f7f3;
 }
 .hp-inspector
   .hp-task-actions
   button:where(:not([class*="lobe-"]))[data-action="stop"]:not(:disabled) {
-  color: #a42b21;
-  border-color: #e8c3bb;
-  background: #fff9f7;
+  color: #a84400;
+  border-color: #d9c2a8;
+  background: #f8f7f3;
 }
 /* Native Surface forms and nested controls related to Inspector. */
 :is(
     .hp-inspector,
     body:has(.hp-inspector) dialog.hp-surface.hp-object-operation:where(:not(.hp-task-operation))
   ):not(.hp-inspector):not(.hp-surface--region) {
-  --pi-action: #b94025;
-  --pi-ink: #202a34;
-  --pi-muted: #5d6f7b;
-  --pi-line: rgba(47, 67, 81, 0.13);
+  --pi-action: #111214;
+  --pi-ink: #111214;
+  --pi-muted: #46474d;
+  --pi-line: rgb(44 36 24 / 0.13);
   color: var(--pi-ink);
-  border: 1px solid #cbd9e1;
-  border-radius: 17px;
-  background: #f8fafb;
-  box-shadow: 0 22px 65px rgba(22, 33, 44, 0.2);
+  border: 1px solid #d6d3cc;
+  border-radius: 0;
+  background: #f8f7f3;
+  box-shadow: 0 22px 65px rgb(44 36 24 / 0.2);
 }
 :is(
     .hp-inspector,
     body:has(.hp-inspector) dialog.hp-surface.hp-object-operation:where(:not(.hp-task-operation))
   ):not(.hp-inspector):not(.hp-surface--region)
   > .hp-surface-header {
-  background: #fff;
-  border-bottom: 1px solid rgba(47, 67, 81, 0.13);
+  background: #f8f7f3;
+  border-bottom: 1px solid rgb(44 36 24 / 0.13);
   padding: 16px 19px;
 }
 :is(
@@ -783,8 +783,8 @@
     body:has(.hp-inspector) dialog.hp-surface.hp-object-operation:where(:not(.hp-task-operation))
   ):not(.hp-inspector):not(.hp-surface--region)
   > .hp-surface-body {
-  background: #f8fafb;
-  color: #202a34;
+  background: #f8f7f3;
+  color: #111214;
   padding: 17px 19px 20px;
   line-height: 1.7;
   font-size: 13px;
@@ -797,10 +797,10 @@
   > button:where(:not([class*="lobe-"])) {
   min-height: 38px;
   padding: 8px 12px;
-  border-radius: 9px;
-  border: 1px solid #d4dfe7;
-  background: #fff;
-  color: #344c5c;
+  border-radius: 0;
+  border: 1px solid #d6d3cc;
+  background: #f8f7f3;
+  color: #111214;
   font: inherit;
   font-weight: 560;
 }
@@ -810,8 +810,8 @@
   ):not(.hp-inspector):not(.hp-surface--region)
   > .hp-surface-body
   > button:where(:not([class*="lobe-"])):hover:not(:disabled) {
-  background: #edf3f6;
-  border-color: #aec2cd;
+  background: #f2f1ed;
+  border-color: #b5b2ab;
 }
 :is(
     .hp-inspector,
@@ -821,7 +821,7 @@
   > label {
   display: grid;
   gap: 7px;
-  color: #445c6b;
+  color: #46474d;
 }
 :is(
     .hp-inspector,
@@ -847,33 +847,33 @@
   max-width: 100%;
   min-height: 38px;
   padding: 8px 11px;
-  border-radius: 9px;
-  border: 1px solid #cad9e2;
-  background: #fff;
-  color: #202a34;
+  border-radius: 0;
+  border: 1px solid #d6d3cc;
+  background: #f8f7f3;
+  color: #111214;
 }
 
 :is(
   .hp-inspector,
   body:has(.hp-inspector) dialog.hp-surface.hp-object-operation:where(:not(.hp-task-operation))
 ):has(.hp-operation-form) {
-  --pi-action: #b94025;
-  --pi-line: rgba(47, 67, 81, 0.13);
-  --pi-ink: #202a34;
-  --pi-muted: #5d6f7b;
-  --pi-field: #f1f4f7;
+  --pi-action: #111214;
+  --pi-line: rgb(44 36 24 / 0.13);
+  --pi-ink: #111214;
+  --pi-muted: #46474d;
+  --pi-field: #f2f1ed;
   color: var(--pi-ink);
-  background: #f8fafb;
-  border: 1px solid #cad9e2;
-  border-radius: 17px;
-  box-shadow: 0 20px 58px rgba(22, 33, 44, 0.18);
+  background: #f8f7f3;
+  border: 1px solid #d6d3cc;
+  border-radius: 0;
+  box-shadow: 0 20px 58px rgb(44 36 24 / 0.18);
 }
 :is(
     .hp-inspector,
     body:has(.hp-inspector) dialog.hp-surface.hp-object-operation:where(:not(.hp-task-operation))
   ):has(.hp-operation-form)
   > .hp-surface-header {
-  background: #fff;
+  background: #f8f7f3;
   padding: 17px 19px;
   border-bottom: 1px solid var(--pi-line);
 }
@@ -882,7 +882,7 @@
     body:has(.hp-inspector) dialog.hp-surface.hp-object-operation:where(:not(.hp-task-operation))
   ):has(.hp-operation-form)
   > .hp-surface-body {
-  background: #f8fafb;
+  background: #f8f7f3;
   padding: 17px 19px 20px;
 }
 :is(
@@ -905,9 +905,9 @@
     textarea:where(:not([class*="lobe-"]))
   ) {
   color: var(--pi-ink);
-  background: #fff;
-  border: 1px solid #cbd9e2;
-  border-radius: 9px;
+  background: #f8f7f3;
+  border: 1px solid #d6d3cc;
+  border-radius: 0;
   padding: 9px 11px;
   min-height: 38px;
   max-width: 100%;
@@ -926,10 +926,10 @@
   )
   .hp-operation-form
   button:where(:not([class*="lobe-"])) {
-  background: #fff;
-  color: #304758;
-  border-color: #cddbe3;
-  border-radius: 9px;
+  background: #f8f7f3;
+  color: #111214;
+  border-color: #d6d3cc;
+  border-radius: 0;
   min-height: 38px;
   font-size: 13px;
   font-weight: 550;
@@ -940,8 +940,8 @@
   )
   .hp-operation-form
   button:where(:not([class*="lobe-"])):hover:not(:disabled) {
-  background: #eef3f6;
-  border-color: #a9beca;
+  background: #f2f1ed;
+  border-color: #b5b2ab;
 }
 :is(
     .hp-inspector,
@@ -958,9 +958,9 @@
   )
   .hp-operation-form
   > button:where(:not([class*="lobe-"])):not([type="button"]):not(:disabled) {
-  background: #b94025;
-  border-color: #b94025;
-  color: #fff;
+  background: #a84400;
+  border-color: #a84400;
+  color: #f8f7f3;
   font-weight: 660;
 }
 :is(
@@ -969,9 +969,9 @@
   )
   .hp-operation-form
   > button:where(:not([class*="lobe-"])):not([type="button"]):hover:not(:disabled) {
-  background: #a93620;
-  border-color: #a93620;
-  color: #fff;
+  background: #a84400;
+  border-color: #a84400;
+  color: #f8f7f3;
 }
 :is(
     .hp-inspector,
@@ -979,10 +979,10 @@
   )
   .hp-operation-form
   [role="alert"] {
-  border-left: 3px solid #b42318;
-  color: #b42318;
-  background: #fff4f1;
-  border-radius: 5px 9px 9px 5px;
+  border-left: 3px solid #a84400;
+  color: #a84400;
+  background: #f8f7f3;
+  border-radius: 0;
   padding: 9px 11px;
 }
 /* Mobile & 200% reading: preserve widths/breakpoints, prevent UI squashing. */
@@ -1050,7 +1050,7 @@
   pointer-events: none !important;
   user-select: none;
   opacity: 0;
-  filter: drop-shadow(0 1px 1.5px rgba(92, 122, 145, 0.1));
+  filter: drop-shadow(0 1px 1.5px rgb(226 224 220 / 0.1));
   transition: opacity 95ms ease-out;
 }
 .hp-inspector .hp-run-reception:has(> .hp-title-capture[data-active="true"]) > .hp-capture-dual {
@@ -1076,12 +1076,12 @@
   stroke-width: 1.42px;
 }
 .hp-inspector .hp-run-reception > .hp-capture-dual .cap-echo {
-  stroke: #a1b6c5;
+  stroke: #b5b2ab;
   stroke-width: 0.84px;
   stroke-opacity: 0.45;
 }
 .hp-inspector .hp-run-reception > .hp-capture-dual .cap-flow-halo {
-  stroke: #f1b59e;
+  stroke: #d9c2a8;
   stroke-width: 5.2px;
   opacity: 0;
   filter: blur(1.5px);
@@ -1094,14 +1094,14 @@
   opacity: 0;
 }
 .hp-inspector .hp-run-reception > .hp-capture-dual .cap-dock {
-  fill: #e7aa94;
-  stroke: #fffaf5;
+  fill: #d9c2a8;
+  stroke: #f8f7f3;
   stroke-width: 0.65px;
   opacity: 0;
 }
 .hp-inspector .hp-run-reception > .hp-capture-dual .cap-arrival {
-  fill: #ffece0;
-  stroke: #f2b69d;
+  fill: #efe6dc;
+  stroke: #d9c2a8;
   stroke-width: 0.6px;
   opacity: 0;
 }
@@ -1136,14 +1136,14 @@
  * These selectors affect presentation, never [hidden]/[inert], navigation, or iframe identity.
  */
 .hp-inspector {
-  --hiv2-line: #dce5eb;
-  --hiv2-panel: #ffffff;
-  --hiv2-quiet: #f1f4f7;
-  --hiv2-ink: #202a34;
-  --hiv2-muted: #5d6f7b;
-  --hiv2-warm: #cf482d;
-  --hiv2-focus: #b94025;
-  --hiv2-danger: #b42318;
+  --hiv2-line: #e7e5e1;
+  --hiv2-panel: #f8f7f3;
+  --hiv2-quiet: #f2f1ed;
+  --hiv2-ink: #111214;
+  --hiv2-muted: #46474d;
+  --hiv2-warm: #111214;
+  --hiv2-focus: #e35d00;
+  --hiv2-danger: #a84400;
 }
 /* Identity: unique receiving title remains the hero, never enlarge its R2 geometry. */
 .hp-inspector .hp-run-reception + [data-inspector-gate] {
@@ -1164,21 +1164,21 @@
   min-width: 0;
 }
 .hp-inspector :is(.hp-run-inspector, .hp-artifact-inspector) :is(h3, h4) {
-  color: #293c49;
+  color: #111214;
   letter-spacing: -0.015em;
 }
 /* Run / overview: a single paper reading block; evidence and state stay factual. */
 .hp-inspector .hp-run-inspector #run-panel-overview .hp-inspector-card {
-  background: #fff;
+  background: #f8f7f3;
   border-color: var(--hiv2-line);
-  box-shadow: 0 2px 14px #162a3709;
+  box-shadow: 0 2px 14px #11121409;
 }
 .hp-inspector .hp-run-inspector #run-panel-overview :is(dl, article, section) {
   min-width: 0;
 }
 .hp-inspector .hp-run-inspector .hp-run-result {
-  background: #f8fafb;
-  border-color: #e1e9ee;
+  background: #f8f7f3;
+  border-color: #e7e5e1;
   font-size: 13px;
   line-height: 1.7;
 }
@@ -1218,7 +1218,7 @@
   margin: 8px 0;
   background: var(--hiv2-panel);
   border: 1px solid var(--hiv2-line);
-  border-radius: 12px;
+  border-radius: 0;
 }
 .hp-inspector #run-panel-resources > section[aria-label="使用资料与输出"] > div > a {
   min-width: 0;
@@ -1235,22 +1235,22 @@
   border-top: 1px solid var(--hiv2-line);
 }
 .hp-inspector #run-panel-resources section[aria-label="文件操作审批"] > article {
-  background: #fff;
+  background: #f8f7f3;
   border: 1px solid var(--hiv2-line);
-  border-radius: 12px;
+  border-radius: 0;
   padding: 14px;
   margin: 11px 0;
   box-shadow: none;
   overflow-wrap: anywhere;
 }
 .hp-inspector #run-panel-resources section[aria-label="文件操作审批"] > article strong {
-  color: #273b47;
+  color: #111214;
   font-size: 13px;
   line-height: 1.55;
 }
 .hp-inspector #run-panel-resources section[aria-label="文件操作审批"] > article details {
   margin: 8px 0;
-  border-top: 1px solid #e9eef1;
+  border-top: 1px solid #e7e5e1;
   padding-top: 7px;
 }
 /* Run / advanced: separate investigation layers, never mask source data. */
@@ -1259,8 +1259,8 @@
   overflow-wrap: anywhere;
 }
 .hp-inspector #run-panel-advanced :is(.hp-trace-tree-wrap, .hp-trace-detail) {
-  box-shadow: 0 3px 12px #132b3908;
-  background: #fff;
+  box-shadow: 0 3px 12px #11121408;
+  background: #f8f7f3;
 }
 .hp-inspector #run-panel-advanced .hp-trace-detail {
   margin-top: 10px;
@@ -1275,7 +1275,7 @@
 /* Artifact / header: the R2 optical pedestal remains the sole identity ornament. */
 .hp-inspector .hp-artifact-heading {
   box-shadow: none;
-  border-bottom-color: #e2e9ed;
+  border-bottom-color: #e7e5e1;
 }
 .hp-inspector .hp-artifact-heading-copy {
   min-width: 0;
@@ -1284,9 +1284,9 @@
   overflow-wrap: anywhere;
 }
 .hp-inspector #artifact-panel-preview .hp-artifact-preview {
-  border-color: #dce5eb;
-  background: #fff;
-  box-shadow: 0 6px 18px #182f3e0b;
+  border-color: #e7e5e1;
+  background: #f8f7f3;
+  box-shadow: 0 6px 18px #1112140b;
 }
 /* Artifact / history: true list, not nested floating cards. */
 .hp-inspector #artifact-panel-versions .hp-artifact-history {
@@ -1294,14 +1294,14 @@
   counter-reset: none;
   margin: 0;
   padding: 2px 0 2px 13px;
-  border-left: 1px solid #cddbe3;
+  border-left: 1px solid #d6d3cc;
   gap: 0;
 }
 .hp-inspector #artifact-panel-versions .hp-artifact-history li {
   position: relative;
-  background: #fff;
-  border: 1px solid #dce5eb;
-  border-radius: 11px;
+  background: #f8f7f3;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
   box-shadow: none;
   padding: 12px 13px;
   margin: 10px 0 14px;
@@ -1315,24 +1315,24 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #fff;
-  border: 2px solid #a9bbc8;
-  box-shadow: 0 0 0 3px #f4f6f8;
+  background: #f8f7f3;
+  border: 2px solid #b5b2ab;
+  box-shadow: 0 0 0 3px #f2f1ed;
   pointer-events: none;
 }
 .hp-inspector
   #artifact-panel-versions
   .hp-artifact-history
   li:has(button:where(:not([class*="lobe-"]))[aria-current="true"]) {
-  border-color: #e2bbae;
-  background: #fff9f6;
+  border-color: #d9c2a8;
+  background: #f8f7f3;
 }
 .hp-inspector
   #artifact-panel-versions
   .hp-artifact-history
   li:has(button:where(:not([class*="lobe-"]))[aria-current="true"])::before {
-  background: #cf482d;
-  border-color: #cf482d;
+  background: #e35d00;
+  border-color: #e35d00;
 }
 .hp-inspector #artifact-panel-versions .hp-artifact-history li p {
   font-size: 12px;
@@ -1341,7 +1341,7 @@
   overflow-wrap: anywhere;
 }
 .hp-inspector #artifact-panel-versions .hp-artifact-history li [role="alert"] {
-  border-left: 2px solid #b42318;
+  border-left: 2px solid #a84400;
   padding-left: 9px;
 }
 /* Artifact / details: compact source ledger. No invented relationship graph is inserted. */
@@ -1350,14 +1350,14 @@
   grid-template-columns: minmax(70px, 34%) minmax(0, 1fr);
   gap: 0;
   padding: 5px 13px;
-  background: #fff;
+  background: #f8f7f3;
   border: 1px solid var(--hiv2-line);
-  border-radius: 13px;
+  border-radius: 0;
 }
 .hp-inspector #artifact-panel-details .hp-artifact-details dt,
 .hp-inspector #artifact-panel-details .hp-artifact-details dd {
   padding: 11px 0;
-  border-bottom: 1px solid #e8edf1;
+  border-bottom: 1px solid #e7e5e1;
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1365,11 +1365,11 @@
 .hp-inspector #artifact-panel-details .hp-artifact-details dt {
   padding-right: 8px;
   font-size: 12px;
-  color: #5d6f7b;
+  color: #46474d;
 }
 .hp-inspector #artifact-panel-details .hp-artifact-details dd {
   font-size: 12.5px;
-  color: #304554;
+  color: #111214;
 }
 .hp-inspector #artifact-panel-details .hp-artifact-details dt:nth-last-of-type(1),
 .hp-inspector #artifact-panel-details .hp-artifact-details dd:last-child {
@@ -1382,7 +1382,7 @@
   ):has(.hp-operation-form)
   .hp-operation-form
   :is(label, legend) {
-  color: #405666;
+  color: #46474d;
   font-weight: 620;
 }
 :is(
@@ -1405,7 +1405,7 @@
     select:where(:not([class*="lobe-"])),
     textarea:where(:not([class*="lobe-"]))
   ):focus-visible {
-  outline: 2px solid #b94025;
+  outline: 2px solid #a84400;
   outline-offset: 3px;
 }
 /* Hover and keyboard are refined; never visually revive disabled or hidden controls. */

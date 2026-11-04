@@ -214,7 +214,7 @@ test("board selection follows the route through categories, menus, and browser h
   await ended.focus();
   await page.keyboard.press("Enter");
   await expect(ended).toHaveAttribute("aria-current", "true");
-  await expect(ended).toHaveCSS("background-color", "rgb(253, 237, 232)");
+  await expect(ended).toHaveCSS("background-color", "rgba(255, 123, 0, 0.1)");
   await expect(page.locator('.hp-task-lane[data-task-lane="ended"]')).toHaveClass(
     /hp-task-lane--current/,
   );

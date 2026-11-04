@@ -35,16 +35,7 @@
 
 ## 前端改动路径
 
-| 要修改什么 | 入口 |
-| --- | --- |
-| 认证、账户切换 | [App.tsx](../../web/src/App.tsx)、[store](../../web/src/store/)、[api](../../web/src/api/)。 |
-| 导航、唯一 Inspector、Surface | [shell.ts](../../web/src/store/shell.ts)、[components/shell](../../web/src/components/shell/)。 |
-| 对话、Composer、阅读与切换 | [conversation](../../web/src/components/conversation/)、[assistant-ui adapter](../../web/src/adapters/assistant-ui/)、[mercury](../../web/src/components/mercury/)。 |
-| 任务、文件、成果、执行诊断 | [tasks](../../web/src/components/tasks/)、[workspace](../../web/src/components/workspace/)、[artifact](../../web/src/components/artifact/)、[run](../../web/src/components/run/)、[trace](../../web/src/components/trace/)。 |
-| 对话状态与生命周期 | [workbench.ts](../../web/src/store/workbench.ts) 门面与 reset；[workbench](../../web/src/store/workbench/) 内部动作、共享 context 和 Run monitor。 |
-| 权威快照、幂等、分页、订阅 | [store](../../web/src/store/)、[sse](../../web/src/sse/)、[api](../../web/src/api/)。 |
-| 视觉与动效 | [styles.css](../../web/src/styles.css) 的显式导入顺序、[styles](../../web/src/styles/) 语义 tokens；行为见 [Web 契约](../architecture/web-ui.md)。 |
-| 验证 | 组件/store 相邻单测、[e2e](../../web/e2e/)、[共享浏览器配置](../../web/e2e/config/shared.ts)、[package.json](../../web/package.json) 与 [测试指南](../development/testing.md)。 |
+先读 [web/AGENTS.md](../../web/AGENTS.md) → [前端代码地图](frontend-map.md)，再按功能查[业务与数据契约](../architecture/web-ui.md)。前端地图集中维护启动入口、功能组件、状态、API/SSE、样式与验证入口；当前主题、布局和动效不属于下一版 UI 的约束。
 
 ## 配置与辅助代码
 

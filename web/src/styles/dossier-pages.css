@@ -1,0 +1,1114 @@
+/* Dossier, third layer: the specimen library (workspace) and the commission desk (tasks).
+   Same inks, same depth tokens as the dialogue page (dossier.css / dossier-space.css). */
+
+/* ───────────── shared: running head, index sheets ───────────── */
+.hp-shell[data-theme="dossier"] .hp-page-context {
+  white-space: nowrap;
+}
+.hp-shell[data-theme="dossier"] .hp-section-code {
+  letter-spacing: 0.12em;
+}
+.hp-shell[data-theme="dossier"] :is(.hp-workspace-sidebar, .hp-task-sidebar) {
+  padding: 32px 24px 24px;
+  background: transparent;
+  border: 0;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-sidebar > h2,
+.hp-shell[data-theme="dossier"] .hp-task-sidebar > h2 {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-sidebar > h2::before,
+.hp-shell[data-theme="dossier"] .hp-task-sidebar > h2::before {
+  justify-self: start;
+  padding: 2px 6px;
+  background: var(--d-ink);
+  color: var(--d-inv);
+  font-family: var(--d-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-sidebar > h2::before {
+  content: "ARCHIVE";
+}
+.hp-shell[data-theme="dossier"] .hp-task-sidebar > h2::before {
+  content: "DISPATCH";
+}
+.hp-shell[data-theme="dossier"] .hp-task-sidebar > .hp-sidebar-eyebrow {
+  display: none;
+}
+.hp-shell[data-theme="dossier"] .hp-task-sidebar > .hp-muted,
+.hp-shell[data-theme="dossier"] .hp-workspace-directory-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 8px;
+  font-family: var(--d-cjk);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"]
+  :is(.hp-task-sidebar > .hp-muted, .hp-workspace-directory-heading)::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--d-line);
+}
+/* Index rows (all-files entry, task buckets): ruled lines with a sliding orange marker. */
+.hp-shell[data-theme="dossier"] :is(.hp-workspace-sidebar, .hp-task-sidebar) .lobe-list {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+.hp-shell[data-theme="dossier"] :is(.hp-workspace-sidebar, .hp-task-sidebar) .lobe-list__item {
+  position: relative;
+  min-height: 44px;
+  padding: 0 4px 0 0;
+  border: 0;
+  border-bottom: 1px solid var(--d-line-soft);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--d-mute);
+  transition:
+    color 0.3s var(--d-ease),
+    background-color 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-sidebar, .hp-task-sidebar)
+  .lobe-list__item::before {
+  content: "";
+  position: absolute;
+  left: -24px;
+  top: 50%;
+  width: 0;
+  height: 18px;
+  background: var(--d-orange);
+  transform: translateY(-50%);
+  transition: width 0.45s var(--d-spring);
+}
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-sidebar, .hp-task-sidebar)
+  .lobe-list__item:hover {
+  background: rgb(17 18 20 / 3%);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-sidebar, .hp-task-sidebar)
+  .lobe-list__item:is(
+    [aria-current],
+    [aria-pressed="true"],
+    [data-active],
+    [aria-selected="true"]
+  ) {
+  background: transparent;
+  color: var(--d-ink);
+  font-weight: 700;
+}
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-sidebar, .hp-task-sidebar)
+  .lobe-list__item:is(
+    [aria-current],
+    [aria-pressed="true"],
+    [data-active],
+    [aria-selected="true"]
+  )::before {
+  width: 7px;
+}
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-sidebar, .hp-task-sidebar)
+  .lobe-list__item
+  .anticon {
+  color: currentcolor;
+}
+.hp-shell[data-theme="dossier"] :is(.hp-workspace-file-count, .hp-task-count) {
+  min-width: 0;
+  height: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--d-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--d-mute);
+  font-family: var(--d-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+/* ───────────── shared: Lobe controls on paper ───────────── */
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-screen, .hp-task-screen, .hp-task-inspector, .hp-file-inspector)
+  .lobe-button {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--d-ink);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--d-ink);
+  font-family: var(--d-cjk);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition:
+    background-color 0.3s var(--d-ease),
+    color 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-screen, .hp-task-screen, .hp-task-inspector, .hp-file-inspector)
+  .lobe-button:hover:not(:disabled) {
+  background: var(--d-ink);
+  color: var(--d-inv);
+}
+/* The view's one stamp: upload on the library, new commission on the desk. */
+.hp-shell[data-theme="dossier"] .hp-workspace-toolbar .lobe-button:first-child,
+.hp-shell[data-theme="dossier"] .hp-task-toolbar-actions .hp-primary {
+  border-color: var(--d-orange);
+  background-color: var(--d-orange);
+  background-image: var(--d-grain);
+  background-size: 120px 120px;
+  background-blend-mode: multiply;
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-toolbar .lobe-button:first-child:hover:not(:disabled),
+.hp-shell[data-theme="dossier"] .hp-task-toolbar-actions .hp-primary:hover:not(:disabled) {
+  background-color: var(--d-ink);
+  color: var(--d-orange);
+}
+/* Underline fields with a lime focus line, like the conversation filter. */
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-screen, .hp-task-screen, .hp-task-inspector)
+  .lobe-input,
+.hp-shell[data-theme="dossier"] .hp-task-screen .lobe-select {
+  border: 0;
+  border-bottom: 1px solid var(--d-ink);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: box-shadow 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"]
+  :is(.hp-workspace-screen, .hp-task-screen, .hp-task-inspector)
+  :is(.lobe-input:focus-within, .lobe-select:focus-visible) {
+  border-bottom-color: var(--d-lime);
+  box-shadow: 0 1px 0 var(--d-lime);
+}
+.hp-shell[data-theme="dossier"] .lobe-accordion__trigger {
+  border-radius: 0;
+  font-family: var(--d-cjk);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+/* Lobe popups (select lists, dropdown menus) are drawn sheets: card, rear sheet, ink tab. */
+body:has(.hp-shell[data-theme="dossier"])
+  [data-lobe-portal-host]
+  :is([role="listbox"], [role="menu"]) {
+  border: 0;
+  border-top: 3px solid var(--d-ink);
+  border-radius: 0;
+  background: var(--d-card);
+  box-shadow: var(--d-depth-5);
+  font-family: var(--d-cjk);
+}
+body:has(.hp-shell[data-theme="dossier"])
+  [data-lobe-portal-host]
+  :is([role="option"], [role="menuitem"]) {
+  border-radius: 0;
+}
+body:has(.hp-shell[data-theme="dossier"])
+  [data-lobe-portal-host]
+  :is([role="option"], [role="menuitem"]):is([data-highlighted], [aria-selected="true"]) {
+  background: rgb(17 18 20 / 5%);
+  box-shadow: inset 4px 0 0 var(--d-orange);
+}
+
+/* ───────────── 02 WORKSPACE: the specimen library ───────────── */
+.hp-shell[data-theme="dossier"] .hp-workspace-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px 24px;
+  max-width: calc(var(--read-margin) + var(--read-gap) + var(--read-body) + 160px);
+  margin: 0;
+  padding: 32px var(--read-ruler) 48px var(--read-inset);
+  transition: padding-left 420ms var(--d-glide);
+}
+.hp-shell[data-theme="dossier"]
+  .hp-workspace-screen
+  > :not(.hp-breadcrumbs, .hp-workspace-toolbar) {
+  grid-column: 1 / -1;
+}
+/* Path as a running catalogue line: mono, slashed, the current shelf in ink. */
+.hp-shell[data-theme="dossier"] .hp-breadcrumbs {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-family: var(--d-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+.hp-shell[data-theme="dossier"] .hp-breadcrumbs::before {
+  content: "SHELF";
+  padding: 2px 6px;
+  border: 1px solid var(--d-ink);
+  font-family: var(--d-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+.hp-shell[data-theme="dossier"] .lobe-breadcrumb__link {
+  font-family: var(--d-mono);
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .lobe-breadcrumb__item:last-child .lobe-breadcrumb__link {
+  color: var(--d-ink);
+  font-weight: 700;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-toolbar {
+  display: flex;
+  gap: 8px;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 8px 16px;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-search > label {
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-search .lobe-search-bar,
+.hp-shell[data-theme="dossier"] .hp-workspace-search .lobe-search-bar__input {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* The ledger: an ink-ruled specimen table, each row a card that lifts when touched. */
+.hp-shell[data-theme="dossier"] .hp-workspace-file-table,
+.hp-shell[data-theme="dossier"] .hp-workspace-file-table .lobe-table {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-table table {
+  border-collapse: separate;
+  border-spacing: 0 6px;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-table thead th {
+  padding: 8px 12px 8px 0;
+  border: 0;
+  border-bottom: 2px solid var(--d-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--d-ink);
+  font-family: var(--d-cjk);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-table thead th:first-child {
+  padding-left: 16px;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-row td {
+  padding: 12px 12px 12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--d-mute);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 0.3s var(--d-ease),
+    box-shadow 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-row td:first-child {
+  position: relative;
+  padding-left: 16px;
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-row:hover td {
+  background: var(--d-card);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 70%) inset,
+    0 10px 20px -16px rgb(var(--d-shadow-tint) / 45%);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-row td:first-child::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0;
+  height: 22px;
+  background: var(--d-orange);
+  transform: translateY(-50%);
+  transition: width 0.45s var(--d-spring);
+}
+/* The specimen on the bench: drawn out (L5) with a rear sheet, orange marker. */
+.hp-shell[data-theme="dossier"] .hp-workspace-file-row[data-selected="true"] td {
+  background: var(--d-card);
+  box-shadow: var(--d-depth-2);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"]
+  .hp-workspace-file-row[data-selected="true"]
+  td:first-child::before {
+  width: 5px;
+}
+.hp-shell[data-theme="dossier"] .hp-file-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--d-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.hp-shell[data-theme="dossier"] .hp-file-name > svg {
+  display: none;
+}
+.hp-shell[data-theme="dossier"] .hp-file-code {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  height: 22px;
+  padding: 0 6px;
+  background: repeating-linear-gradient(135deg, var(--d-ink) 0 5px, #2c2d31 5px 6.5px);
+  color: var(--d-inv);
+  font-family: var(--d-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+/* Shelves (directories) are tabs of paper, not machine parts. */
+.hp-shell[data-theme="dossier"] .hp-file-name:has(.hp-folder-icon) .hp-file-code {
+  background: var(--d-tab);
+  box-shadow: inset 0 -2px 0 var(--d-ink);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-file-column-source,
+.hp-shell[data-theme="dossier"] .hp-file-column-type {
+  font-family: var(--d-cjk);
+}
+.hp-shell[data-theme="dossier"] .hp-file-details {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--d-mute);
+  font-family: var(--d-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-row:hover .hp-file-details {
+  border-color: var(--d-ink);
+  color: var(--d-ink);
+}
+/* New shelf and the storage footnote: a rule, then the facts in small mono. */
+.hp-shell[data-theme="dossier"] .hp-workspace-screen .hp-operation-form {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  margin-top: 8px;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-screen > .hp-muted {
+  padding-top: 10px;
+  border-top: 1px solid var(--d-ink);
+  font-family: var(--d-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-screen > .hp-muted::before {
+  content: "注 01 ";
+  color: var(--d-orange-text);
+}
+
+/* Directory tree: a ruled index with tick indents. */
+.hp-shell[data-theme="dossier"] .hp-workspace-directory-tree .lobe-tree__node {
+  position: relative;
+  min-height: 36px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--d-mute);
+  transition: color 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-directory-tree .lobe-tree__panel {
+  margin-left: 11px;
+  padding-left: 8px;
+  border-left: 1px solid var(--d-line);
+}
+.hp-shell[data-theme="dossier"]
+  .hp-workspace-directory-tree
+  .lobe-tree__panel
+  .lobe-tree__node::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  width: 6px;
+  height: 1px;
+  background: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-directory-tree .lobe-tree__node:hover {
+  background: rgb(17 18 20 / 3%);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"]
+  .hp-workspace-directory-tree
+  .lobe-tree__node:is([aria-selected="true"], [data-selected]) {
+  background: transparent;
+  box-shadow: inset 4px 0 0 var(--d-orange);
+  color: var(--d-ink);
+  font-weight: 700;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-directory-tree .lobe-tree__title {
+  font-size: 13px;
+}
+
+/* File inspector: the specimen card. */
+.hp-shell[data-theme="dossier"] .hp-file-inspector > h3 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.hp-shell[data-theme="dossier"] .hp-object-path {
+  margin: 0 0 16px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--d-line);
+  background: transparent;
+  font-family: var(--d-mono);
+  font-size: 12px;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-object-path::before {
+  content: "LOC ";
+  color: var(--d-orange-text);
+}
+.hp-shell[data-theme="dossier"] .hp-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.hp-shell[data-theme="dossier"] .hp-file-actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--d-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--d-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 0.3s var(--d-ease),
+    color 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"] .hp-file-actions :is(a, button):hover {
+  background: var(--d-ink);
+  color: var(--d-inv);
+}
+/* Preview mounted in a card frame with corner ticks and a figure caption. */
+.hp-shell[data-theme="dossier"] .hp-file-preview {
+  position: relative;
+  margin: 0 0 32px;
+  padding: 24px;
+  border: 0;
+  border-radius: 0;
+  background: var(--d-card);
+  box-shadow: var(--d-depth-2);
+}
+.hp-shell[data-theme="dossier"] .hp-file-preview::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--d-ink), var(--d-ink)) 0 0 / 14px 1px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) 0 0 / 1px 14px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) 100% 100% / 14px 1px no-repeat,
+    linear-gradient(var(--d-ink), var(--d-ink)) 100% 100% / 1px 14px no-repeat;
+}
+.hp-shell[data-theme="dossier"] .hp-file-preview::after {
+  content: "FIG. 01 · PREVIEW";
+  position: absolute;
+  left: 0;
+  top: calc(100% + 10px);
+  font-family: var(--d-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--d-orange-text);
+}
+
+/* ───────────── 03 WORK: the commission desk ───────────── */
+.hp-shell[data-theme="dossier"] .hp-task-screen {
+  padding: 32px var(--read-ruler) 48px var(--read-base);
+  background: transparent;
+}
+.hp-shell[data-theme="dossier"] .hp-task-toolbar {
+  align-items: end;
+  gap: 16px;
+  margin: 0 0 8px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--d-line);
+}
+.hp-shell[data-theme="dossier"] .hp-task-toolbar .hp-task-field {
+  align-items: end;
+  gap: 12px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-task-toolbar .lobe-select {
+  min-width: 140px;
+  height: 36px;
+}
+.hp-shell[data-theme="dossier"] .hp-task-toolbar-actions {
+  gap: 8px;
+}
+.hp-shell[data-theme="dossier"] .hp-task-sync {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 24px;
+  font-family: var(--d-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-task-sync::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--d-lime);
+  box-shadow: 0 0 6px rgb(185 228 50 / 85%);
+}
+
+/* Four drawers on the desk. Each lane is a sheet with a raised numbered tab; the current
+   drawer's tab is inked. Their bodies differ by what is inside, not by colour. */
+.hp-shell[data-theme="dossier"] .hp-task-board {
+  counter-reset: lane;
+  gap: 40px 16px;
+  padding-top: 32px;
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane {
+  position: relative;
+  counter-increment: lane;
+  min-width: 0;
+  padding: 16px 12px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--d-sheet);
+  box-shadow: none;
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane::before {
+  /* Hatched rule across the drawer's top: the slot the tab sits in. */
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane-heading {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% - 2px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane-heading h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin: 0;
+  padding: 0 12px;
+  background: var(--d-tab);
+  color: var(--d-ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  transition:
+    background-color 0.3s var(--d-ease),
+    color 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane-heading h2 svg {
+  display: none;
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane-heading h2::before {
+  content: counter(lane, decimal-leading-zero);
+  font-family: var(--d-display);
+  font-size: 12px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--d-registration);
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane--current .hp-task-lane-heading h2 {
+  background: var(--d-ink);
+  color: var(--d-inv);
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane-heading .hp-task-count {
+  margin-left: auto;
+}
+/* "Needs me": the count is printed orange — the one place a number carries the signal. */
+.hp-shell[data-theme="dossier"]
+  [data-task-lane="attention"]
+  .hp-task-lane-heading
+  .hp-task-count:not(:empty) {
+  border-color: var(--d-orange);
+  color: var(--d-orange-text);
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane > div {
+  display: grid;
+  gap: 12px;
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane-empty {
+  padding: 24px 8px;
+  border: 1px dashed var(--d-faint);
+  background: transparent;
+  color: var(--d-mute);
+  font-size: 12px;
+}
+
+/* A commission card: an L2 sheet; its left edge is printed by bucket. */
+.hp-shell[data-theme="dossier"] .hp-task-row {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 12px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--d-card);
+  box-shadow: var(--d-depth-2);
+  transition:
+    box-shadow 0.4s var(--d-ease),
+    transform 0.4s var(--d-spring);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="attention"]::before {
+  background: var(--d-orange);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="active"]::before {
+  background: var(--d-lime);
+  box-shadow: 0 0 10px rgb(185 228 50 / 70%);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="waiting"]::before {
+  background: repeating-linear-gradient(180deg, var(--d-mute) 0 4px, transparent 4px 8px);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="ended"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--d-line);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 70%) inset,
+    0 18px 30px -18px rgb(var(--d-shadow-tint) / 45%);
+}
+/* The selected commission is the one pulled out to the Inspector: L5 with a rear sheet. */
+.hp-shell[data-theme="dossier"] .hp-task-row--selected {
+  outline: 0;
+  background: var(--d-card);
+  box-shadow:
+    -6px -6px 0 0 var(--d-tab),
+    -6px -6px 0 1px rgb(17 18 20 / 10%),
+    var(--d-depth-5);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row--selected::after {
+  /* Leader stub toward the Inspector. */
+  content: "";
+  position: absolute;
+  right: -12px;
+  top: 28px;
+  width: 12px;
+  height: 7px;
+  background:
+    linear-gradient(var(--d-ink), var(--d-ink)) 0 3px / 8px 1px no-repeat,
+    radial-gradient(circle at 9px 3.5px, var(--d-orange) 3px, transparent 3.5px);
+}
+.hp-shell[data-theme="dossier"] .hp-task-card-symbol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.hp-shell[data-theme="dossier"] .hp-task-card-symbol > svg {
+  display: none;
+}
+.hp-shell[data-theme="dossier"] .hp-task-code {
+  padding: 2px 6px;
+  background: var(--d-ink);
+  color: var(--d-inv);
+  font-family: var(--d-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-kind="reminder"] .hp-task-code {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--d-ink);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-kind="research_report"] .hp-task-code {
+  background: repeating-linear-gradient(135deg, var(--d-ink) 0 5px, #2c2d31 5px 6.5px);
+}
+.hp-shell[data-theme="dossier"] .hp-task-card-meta {
+  margin: 0;
+  font-family: var(--d-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-task-title {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--d-ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+}
+.hp-shell[data-theme="dossier"] .hp-task-title:hover:not(:disabled) {
+  background: transparent;
+  color: var(--d-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.hp-shell[data-theme="dossier"] .hp-task-objective {
+  margin: 0;
+  font-size: 13px;
+  color: var(--d-mute);
+}
+/* Status chips follow the page-wide semantics. */
+.hp-shell[data-theme="dossier"] :is(.hp-task-status, .hp-task-inspector > p .lobe-tag) {
+  justify-self: start;
+  padding: 2px 8px;
+  border: 1px solid var(--d-ink);
+  border-radius: 0;
+  background: var(--d-ink);
+  color: var(--d-inv);
+  font-family: var(--d-cjk);
+  font-size: 12px;
+  font-weight: 600;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="attention"] .hp-task-status {
+  border-color: var(--d-orange);
+  background: transparent;
+  color: var(--d-orange-text);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="active"] .hp-task-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-color: var(--d-ink);
+  background: transparent;
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="active"] .hp-task-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--d-lime);
+  box-shadow: 0 0 6px rgb(185 228 50 / 90%);
+  animation: hp-dossier-pulse 1.6s ease-in-out infinite;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="waiting"] .hp-task-status {
+  border-style: dashed;
+  border-color: var(--d-mute);
+  background: transparent;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-task-attention {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--d-orange);
+  font-size: 12px;
+  color: var(--d-orange-text);
+}
+/* Budget: the desk's one ratio, server-reported used / limit; reserved stays in words. */
+.hp-shell[data-theme="dossier"] .hp-task-budget {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-family: var(--d-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-task-budget-meter {
+  position: relative;
+  display: block;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, var(--d-faint) 0 1px, transparent 1px 10%);
+  box-shadow: inset 0 -1px 0 var(--d-line);
+}
+.hp-shell[data-theme="dossier"] .hp-task-budget-meter i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  max-width: 100%;
+  background: var(--d-ink);
+  transform-origin: 0 50%;
+  animation: hp-dossier-draw 600ms var(--d-move) backwards;
+}
+.hp-shell[data-theme="dossier"] .hp-task-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--d-line-soft);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row .hp-task-actions .lobe-button {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row[data-bucket="attention"] .hp-task-primary-action {
+  border-color: var(--d-orange);
+  color: var(--d-orange-text);
+}
+.hp-shell[data-theme="dossier"]
+  .hp-task-row[data-bucket="attention"]
+  .hp-task-primary-action:hover:not(:disabled) {
+  background: var(--d-orange);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-task-row .lobe-dropdown-menu__trigger {
+  border-color: transparent;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-task-disclosure {
+  border: 0;
+  border-top: 1px solid var(--d-ink);
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Task inspector: commission file — title, status, raised tabs, PROFILE descriptions. */
+.hp-shell[data-theme="dossier"] .hp-task-inspector {
+  padding: 0;
+  background: transparent;
+}
+.hp-shell[data-theme="dossier"] .hp-task-inspector > h3 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.hp-shell[data-theme="dossier"] .hp-task-tabs .lobe-tabs__list {
+  gap: 2px;
+  box-shadow: inset 0 -2px 0 var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-task-tabs .lobe-tabs__tab {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 0;
+  background: var(--d-tab);
+  color: var(--d-mute);
+  font-size: 13px;
+  transition:
+    background-color 0.3s var(--d-ease),
+    color 0.3s var(--d-ease),
+    transform 0.4s var(--d-spring);
+}
+.hp-shell[data-theme="dossier"]
+  .hp-task-tabs
+  .lobe-tabs__tab:is([aria-selected="true"], [data-selected]) {
+  background: var(--d-ink);
+  color: var(--d-inv);
+  font-weight: 700;
+  transform: translateY(-2px);
+}
+.hp-shell[data-theme="dossier"] .hp-task-tabs .lobe-tabs__indicator {
+  display: none;
+}
+.hp-shell[data-theme="dossier"] .hp-task-inspector .hp-inspector-card {
+  position: relative;
+  padding: 30px 0 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.hp-shell[data-theme="dossier"] .hp-task-inspector .hp-inspector-card::before {
+  content: "PROFILE";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 3px 8px;
+  background: var(--d-ink);
+  color: var(--d-inv);
+  font-family: var(--d-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  animation: hp-dossier-chip 520ms var(--d-move) backwards;
+}
+.hp-shell[data-theme="dossier"] .hp-task-objective-detail {
+  margin: 12px 0;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.hp-shell[data-theme="dossier"] .hp-task-descriptions dl {
+  gap: 0;
+}
+.hp-shell[data-theme="dossier"] .hp-task-descriptions :is(dt, dd) {
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--d-line);
+}
+.hp-shell[data-theme="dossier"] .hp-task-descriptions dt {
+  font-family: var(--d-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--d-mute);
+}
+.hp-shell[data-theme="dossier"] .hp-task-descriptions dd {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--d-ink);
+}
+
+@media (max-width: 959px) {
+  .hp-shell[data-theme="dossier"] .hp-workspace-screen {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 16px 32px;
+  }
+  .hp-shell[data-theme="dossier"] .hp-workspace-search {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .hp-shell[data-theme="dossier"] .hp-task-screen {
+    padding: 20px 16px 32px;
+  }
+  .hp-shell[data-theme="dossier"] .hp-task-row--selected::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-shell[data-theme="dossier"] :is(.hp-workspace-screen, .hp-task-screen, .hp-task-inspector) *,
+  .hp-shell[data-theme="dossier"]
+    :is(.hp-workspace-screen, .hp-task-screen, .hp-task-inspector)
+    *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ───────────── fixes after the first pass ───────────── */
+/* Names and titles are links in a ledger, not buttons: drop the generic outline. */
+.hp-shell[data-theme="dossier"] .hp-workspace-file-table .lobe-button.hp-file-name,
+.hp-shell[data-theme="dossier"] .hp-task-row .lobe-button.hp-task-title {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--d-ink);
+  font-size: 14px;
+  font-weight: 700;
+  justify-content: flex-start;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row .lobe-button.hp-task-title {
+  font-size: 15px;
+  white-space: normal;
+  text-align: left;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-workspace-file-table
+  .lobe-button.hp-file-name:hover:not(:disabled),
+.hp-shell[data-theme="dossier"] .hp-task-row .lobe-button.hp-task-title:hover:not(:disabled) {
+  background: transparent;
+  color: var(--d-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-table .lobe-button.hp-file-details {
+  height: 28px;
+  border-color: transparent;
+  color: var(--d-mute);
+  font-family: var(--d-mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+.hp-shell[data-theme="dossier"] .hp-workspace-file-row:hover .lobe-button.hp-file-details {
+  border-color: var(--d-ink);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-task-lane-heading > svg {
+  display: none;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row {
+  align-items: stretch;
+  justify-items: stretch;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row > :not(.hp-task-status) {
+  width: auto;
+  max-width: none;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row-heading {
+  display: block;
+}
+.hp-shell[data-theme="dossier"] .hp-task-descriptions dl {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: 16px;
+}
+.hp-shell[data-theme="dossier"] .hp-task-row.hp-task-row--selected {
+  border: 0 !important;
+  outline: 0 !important;
+}
+/* The current bucket keeps a faint orange wash (task-lobe.spec asserts it) under the marker. */
+.hp-shell[data-theme="dossier"] .hp-task-sidebar .lobe-list__item[aria-current="true"] {
+  background: rgb(255 123 0 / 10%);
+}

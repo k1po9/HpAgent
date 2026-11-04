@@ -4,14 +4,14 @@
 .hp-inspector--task,
 [data-lobe-portal-host] {
   --lobe-color-primary: var(--hp-accent);
-  --lobe-color-primary-hover: #d95136;
-  --lobe-color-primary-active: #b94025;
+  --lobe-color-primary-hover: #e35d00;
+  --lobe-color-primary-active: #a84400;
   --lobe-color-text: var(--hp-text);
   --lobe-color-text-secondary: var(--hp-muted);
   --lobe-color-bg-container: var(--pf-panel);
-  --lobe-color-border: #dbe1e6;
-  --lobe-color-border-secondary: #e9edf0;
-  --lobe-border-radius: 8px;
+  --lobe-color-border: #d6d3cc;
+  --lobe-color-border-secondary: #e7e5e1;
+  --lobe-border-radius: 0;
   --lobe-control-height: 36px;
   --lobe-font-family: Inter, system-ui, sans-serif;
 }
@@ -31,7 +31,7 @@
 .hp-task-inspector .hp-inspector-card {
   padding: 20px;
   gap: 18px;
-  border-radius: 12px;
+  border-radius: 0;
   box-shadow: none;
 }
 .hp-task-inspector .hp-task-objective-detail {
@@ -48,8 +48,8 @@
   display: grid;
   gap: 16px;
   padding: 16px 0;
-  border-top: 1px solid var(--hp-line, #e3e8ed);
-  border-bottom: 1px solid var(--hp-line, #e3e8ed);
+  border-top: 1px solid var(--hp-line, #e7e5e1);
+  border-bottom: 1px solid var(--hp-line, #e7e5e1);
 }
 .hp-task-summary-meta dt {
   color: var(--hp-muted);
@@ -158,8 +158,8 @@ dialog.hp-task-operation .hp-operation-form :is(label, .hp-task-field) > small {
 .hp-task-inspector .hp-operation-form fieldset {
   display: grid;
   gap: 12px;
-  border: 1px solid var(--hp-line, #e3e8ed);
-  border-radius: 8px;
+  border: 1px solid var(--hp-line, #e7e5e1);
+  border-radius: 0;
   padding: 16px;
 }
 .hp-task-inspector .hp-operation-form legend {
@@ -182,7 +182,7 @@ dialog.hp-task-operation .hp-operation-form :is(label, .hp-task-field) > small {
 }
 .hp-task-inspector .hp-task-empty {
   padding: 20px 12px;
-  border-bottom: 1px solid var(--hp-line, #e3e8ed);
+  border-bottom: 1px solid var(--hp-line, #e7e5e1);
 }
 .hp-task-inspector .hp-task-empty h3 {
   font-size: 13px;
@@ -277,7 +277,7 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
   min-height: 36px;
   margin: 0;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
@@ -397,7 +397,7 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
   padding: 10px 12px;
   margin: 4px 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   color: var(--hp-text);
   font-size: 13px;
@@ -420,9 +420,9 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
 }
 .hp-task-sidebar .hp-task-count,
 .hp-task-screen .hp-task-count {
-  background: #e2e7ed;
+  background: #e7e5e1;
   color: var(--hp-muted);
-  border-radius: 5px;
+  border-radius: 0;
   min-width: 20px;
   padding: 0 6px;
   font-size: 11px;
@@ -432,7 +432,7 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
   box-shadow: none;
 }
 .hp-task-sidebar [aria-current="true"] .hp-task-count {
-  background: #f5d7cc;
+  background: #d9c2a8;
   color: var(--hp-reading-accent);
 }
 .hp-task-screen .hp-task-toolbar {
@@ -451,8 +451,8 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
   margin-top: 24px;
 }
 .hp-task-screen .hp-task-lane {
-  background: #eff2f5;
-  border-radius: 12px;
+  background: #f2f1ed;
+  border-radius: 0;
   padding: 14px 10px 6px;
   box-shadow: none;
 }
@@ -473,8 +473,8 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
 .hp-task-screen .hp-task-board .hp-task-row {
   display: block;
   background: var(--hp-surface);
-  border: 1px solid #e0e5eb;
-  border-radius: 10px;
+  border: 1px solid #e7e5e1;
+  border-radius: 0;
   box-shadow: none;
   padding: 16px 14px 12px;
 }
@@ -487,7 +487,7 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
   width: 28px;
   height: 28px;
   margin-bottom: 12px;
-  border-radius: 7px;
+  border-radius: 0;
   background: var(--hp-subtle);
 }
 .hp-task-screen .hp-task-card-meta {
@@ -512,9 +512,9 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
 }
 .hp-task-screen .hp-task-board .hp-task-status {
   color: var(--hp-muted);
-  background: #eef1f5;
+  background: #f2f1ed;
   border: 0;
-  border-radius: 5px;
+  border-radius: 0;
   padding: 2px 7px;
   font-size: 11px;
   line-height: 18px;
@@ -528,8 +528,8 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
   background: var(--hp-success-soft);
 }
 .hp-task-screen .hp-task-row[data-bucket="active"] .hp-task-status {
-  color: #315da0;
-  background: #edf2fb;
+  color: #111214;
+  background: #f2f1ed;
 }
 .hp-task-screen .hp-task-attention {
   font-size: 12px;
@@ -543,7 +543,7 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
   margin: 12px 0 0;
 }
 .hp-task-screen .hp-task-board .hp-task-row .hp-task-actions {
-  border-top: 1px solid #edf0f3;
+  border-top: 1px solid #f2f1ed;
   margin-top: 14px;
   padding-top: 12px;
   justify-content: space-between;
@@ -554,7 +554,7 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
   font-size: 12px;
   min-height: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: 0;
   padding: 4px 9px;
   box-shadow: none;
 }
@@ -563,16 +563,16 @@ dialog.hp-task-operation .hp-operation-form > :is(label, .hp-task-field) > .lobe
 }
 .hp-task-screen .hp-task-row[data-bucket="attention"] .hp-task-primary-action {
   background: var(--pf-accent-soft);
-  border-color: #f5d7cc;
+  border-color: #d9c2a8;
   color: var(--hp-reading-accent);
 }
 .hp-task-screen .hp-task-row[data-bucket="attention"] .hp-task-primary-action:hover:not(:disabled) {
-  background: #f5d7cc;
+  background: #d9c2a8;
 }
 .hp-task-screen .hp-task-toolbar .lobe-button {
   box-shadow: none;
   font-size: 13px;
-  border-radius: 8px;
+  border-radius: 0;
 }
 .hp-task-screen .hp-task-toolbar .hp-primary {
   background: var(--pf-accent);

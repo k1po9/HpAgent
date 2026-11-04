@@ -7,6 +7,9 @@ import "@lobehub/ui/theme.css";
 import "@lobehub/ui/style.css";
 import "./styles/task-lobe.css";
 import "./styles/workspace-lobe.css";
+import "./styles/dossier.css";
+import "./styles/dossier-space.css";
+import "./styles/dossier-pages.css";
 import { LobeBoundary } from "./components/ui/LobeBoundary";
 import { App } from "./App";
 
@@ -17,7 +20,13 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <Theme appearance="light" accentColor="tomato" grayColor="slate" panelBackground="solid">
+    <Theme
+      appearance="light"
+      accentColor="orange"
+      grayColor="sand"
+      panelBackground="solid"
+      radius="none"
+    >
       <LobeBoundary>
         <App />
       </LobeBoundary>

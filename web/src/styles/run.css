@@ -147,7 +147,7 @@
   min-height: 36px;
   padding: 7px 12px;
   border: 1px solid var(--hp-control-border);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--hp-surface);
   color: var(--hp-text);
   font: inherit;
@@ -179,45 +179,45 @@
 /* C: bounded Run signals; Paper Flame surfaces and business controls stay authoritative. */
 .hp-vitality,
 .hp-vitality-heading {
-  --hv-tone: #2879bf;
-  --hv-soft: #e5f2ff;
-  --hv-line: #b9d9f0;
+  --hv-tone: #111214;
+  --hv-soft: #f2f1ed;
+  --hv-line: #d6d3cc;
   display: block;
   flex: none;
 }
 :is(.hp-vitality, .hp-vitality-heading)[data-vitality="thinking"] {
-  --hv-tone: #7c57cc;
-  --hv-soft: #f0eaff;
-  --hv-line: #d7caf9;
+  --hv-tone: #6b6964;
+  --hv-soft: #f2f1ed;
+  --hv-line: #d6d3cc;
 }
 :is(.hp-vitality, .hp-vitality-heading)[data-vitality="tool"] {
-  --hv-tone: #008e91;
-  --hv-soft: #e0f5f2;
-  --hv-line: #a4dddc;
+  --hv-tone: #111214;
+  --hv-soft: #e7e5e1;
+  --hv-line: #b5b2ab;
 }
 :is(.hp-vitality, .hp-vitality-heading)[data-vitality="waiting"] {
-  --hv-tone: #b46f12;
-  --hv-soft: #fff0d5;
-  --hv-line: #e9c68e;
+  --hv-tone: #a84400;
+  --hv-soft: #efe6dc;
+  --hv-line: #e35d00;
 }
 :is(.hp-vitality, .hp-vitality-heading)[data-vitality="succeeded"] {
-  --hv-tone: #18835e;
-  --hv-soft: #e2f6ec;
-  --hv-line: #acd9c4;
+  --hv-tone: #111214;
+  --hv-soft: #e7e5e1;
+  --hv-line: #b5b2ab;
 }
 :is(.hp-vitality, .hp-vitality-heading)[data-vitality="failed"] {
-  --hv-tone: #cf3f4a;
-  --hv-soft: #ffe8ec;
-  --hv-line: #eab4bc;
+  --hv-tone: #e35d00;
+  --hv-soft: #efe6dc;
+  --hv-line: #d9c2a8;
 }
 :is(.hp-vitality, .hp-vitality-heading):is(
   [data-vitality="cancelling"],
   [data-vitality="cancelled"],
   [data-vitality="idle"]
 ) {
-  --hv-tone: #6e8290;
-  --hv-soft: #edf2f5;
-  --hv-line: #c7d4dd;
+  --hv-tone: #46474d;
+  --hv-soft: #f2f1ed;
+  --hv-line: #d6d3cc;
 }
 .hp-vitality__frame {
   position: relative;
@@ -226,7 +226,7 @@
   width: 38px;
   height: 38px;
   border: 1px solid var(--hv-line);
-  border-radius: 11px;
+  border-radius: 0;
   color: var(--hv-tone);
   background-color: var(--hv-soft);
   overflow: hidden;
@@ -239,7 +239,7 @@
 .hp-vitality--detail .hp-vitality__frame {
   width: 84px;
   height: 84px;
-  border-radius: 20px;
+  border-radius: 0;
 }
 .hp-vitality__layer {
   position: absolute;
@@ -439,23 +439,23 @@
 
 /* Text uses deeper shades where the frozen signal tone is below AA. */
 .hp-vitality-heading[data-vitality="waiting"] .hp-vitality-label {
-  color: #8b550d;
+  color: #a84400;
 }
 .hp-vitality-heading[data-vitality="tool"] .hp-vitality-label {
-  color: #007174;
+  color: #111214;
 }
 
 .hp-vitality-heading[data-vitality="running"] .hp-vitality-label {
-  color: #2169a5;
+  color: #111214;
 }
 .hp-vitality-heading[data-vitality="thinking"] .hp-vitality-label {
-  color: #7147b8;
+  color: #6b6964;
 }
 .hp-vitality-heading[data-vitality="succeeded"] .hp-vitality-label {
-  color: #14734f;
+  color: #111214;
 }
 .hp-vitality-heading[data-vitality="failed"] .hp-vitality-label {
-  color: #b93240;
+  color: #e35d00;
 }
 
 .hp-vitality-label {
@@ -480,7 +480,7 @@
   opacity: 0;
 }
 .hp-vitality[data-handoff] .hp-vitality__current svg > circle {
-  stroke: #a6bac6;
+  stroke: #b5b2ab;
   opacity: 0.5;
 }
 .hp-vitality[data-handoff] .hp-vitality__frame {

@@ -60,6 +60,12 @@ export function FileList({
               ) : (
                 <FileText size={18} aria-hidden="true" />
               )}
+              {/* Specimen code from the name only: a label, not a detected content type. */}
+              <span className="hp-file-code" aria-hidden="true">
+                {directory
+                  ? "DIR"
+                  : (/\.([a-z0-9]{1,5})$/i.exec(row.name)?.[1] ?? "FILE").toUpperCase()}
+              </span>
               <span>{row.name}</span>
             </Button>
             {search && <small>{node ? nodePath(tree, row.node_id) : "位置待同步"}</small>}

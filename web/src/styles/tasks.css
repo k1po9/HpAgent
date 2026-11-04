@@ -30,7 +30,7 @@
 .hp-task-screen select:where(:not([class*="lobe-"])) {
   min-height: 36px;
   border: 1px solid var(--hp-control-border);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 0.4rem 0.7rem;
   background: var(--hp-surface);
   color: var(--hp-text);
@@ -114,7 +114,7 @@
   font-size: 0.85rem;
   color: var(--hp-text);
   background: var(--hp-subtle);
-  border-radius: 6px;
+  border-radius: 0;
   padding: 0.25rem 0.5rem;
 }
 
@@ -149,7 +149,7 @@
   gap: 0.5rem;
   padding: 0.75rem;
   border: 1px solid var(--hp-border);
-  border-radius: 8px;
+  border-radius: 0;
 }
 
 .hp-task-delivery,
@@ -163,7 +163,7 @@
 .hp-task-report {
   padding: 0.75rem;
   background: var(--hp-surface);
-  border-radius: 8px;
+  border-radius: 0;
   overflow: auto;
 }
 
@@ -255,7 +255,7 @@
   border-color: transparent;
   background: transparent;
   color: var(--hp-muted);
-  border-radius: 10px;
+  border-radius: 0;
 }
 .hp-task-screen .hp-task-toolbar-actions .hp-primary {
   background: var(--hp-primary);
@@ -273,7 +273,7 @@
 .hp-task-lane {
   min-width: 0;
   padding: 14px 10px 6px;
-  border-radius: 16px;
+  border-radius: 0;
   background: var(--hp-task-lane-surface);
   min-height: 340px;
   scroll-margin-top: 18px;
@@ -318,7 +318,7 @@
 .hp-task-board .hp-task-row {
   padding: 16px 14px;
   margin-bottom: 12px;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--hp-surface);
   border: 1px solid var(--hp-border);
   box-shadow: var(--hp-shadow-card);
@@ -331,7 +331,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 0;
   background: var(--hp-subtle);
   color: var(--hp-muted);
   margin-bottom: 15px;
@@ -357,7 +357,7 @@
   font-size: 11px;
   line-height: 18px;
   padding: 3px 8px;
-  border-radius: 5px;
+  border-radius: 0;
   max-width: 100%;
 }
 .hp-task-board .hp-task-row .hp-task-actions {
@@ -441,7 +441,7 @@
   width: 100%;
   min-height: 38px;
   border: 1px solid var(--hp-control-border);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 8px 10px;
   background: var(--hp-surface);
   color: var(--hp-text);

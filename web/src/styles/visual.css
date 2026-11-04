@@ -35,7 +35,7 @@
 }
 .hp-file-preview {
   border: 1px solid var(--hp-border);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--hp-surface);
   padding: 20px;
   line-height: 1.8;
@@ -95,7 +95,7 @@
 .hp-workspace-search {
   padding: 16px;
   border: 1px solid var(--hp-border);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--hp-surface);
 }
 .hp-workspace-toolbar button:where(:not([class*="lobe-"])):first-child:not(:disabled),
@@ -168,7 +168,7 @@
 .hp-operation-form select:where(:not([class*="lobe-"])) {
   min-height: 40px;
   border: 1px solid var(--hp-control-border);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 8px 10px;
   background: var(--hp-surface);
   color: var(--hp-text);
@@ -221,7 +221,7 @@
 .hp-task-row {
   padding: 20px;
   margin-bottom: 12px;
-  border-radius: 10px;
+  border-radius: 0;
 }
 .hp-task-row--selected {
   background: var(--hp-selection);
@@ -235,7 +235,7 @@
   background: var(--hp-neutral-soft);
   color: var(--hp-neutral);
   font-size: 12px;
-  border-radius: 20px;
+  border-radius: 0;
   padding: 5px 10px;
 }
 .hp-task-actions {
@@ -347,7 +347,7 @@
   flex-basis: 100%;
   padding: 16px;
   border: 1px solid var(--hp-border);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--hp-surface);
 }
 .hp-file-table th:first-child {

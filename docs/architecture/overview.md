@@ -22,7 +22,7 @@ Web 查询与 SSE / notifications → deliveries → Web inbox / QQ
 
 ## 逻辑分层
 
-- **Surface Adapter**：HTTP、认证、SSE、QQ 协议、路由和投递格式；前端 AI / 空间 / 任务及上下文 Inspector 是同一 API 的操作入口。
+- **Surface Adapter**：HTTP、认证、SSE、QQ 协议、路由和投递格式；Web 通过共享 API 操作对话、文件、Work 与执行结果，具体导航和布局由前端决定。
 - **Application Service**：上下文组装、Main 委托工具、入口协调、记忆保留和渠道 Adapter。
 - **Domain Package**：Conversation、Work、Run、File、Research 等领域规则；交互、委托、执行、验收与投递分别记账。
 - **Persistence**：PostgreSQL 事务、Repository、Migration、Projection、Outbox、预算与容量事实。

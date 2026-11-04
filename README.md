@@ -2,7 +2,7 @@
 
 HpAgent 是支持 Web 与 QQ 入口的 AI 助手平台。Main 负责对话，Work 保存持续委托，Run 记录有限执行，Execution 隔离执行尝试。
 
-核心能力包括 PostgreSQL + Outbox 命令接收、Temporal 持久执行、ReAct / Plan-and-Execute、长期记忆、账户级文件与授权、研究、成果版本、通知和渠道投递。Web 提供 AI、空间、任务三个入口；执行、文件、任务和 HTML 成果在对象上下文中查看。
+核心能力包括 PostgreSQL + Outbox 命令接收、Temporal 持久执行、ReAct / Plan-and-Execute、长期记忆、账户级文件与授权、研究、成果版本、通知和渠道投递。Web 提供对话、文件、持续工作、执行诊断与 HTML 成果操作；前端构成见[前端地图](docs/reference/frontend-map.md)，主题和布局可独立重构。
 
 ## 开发快速开始
 

@@ -1,0 +1,1206 @@
+/* Dossier, second layer: depth, signal colour, controls, rhythm and linkage.
+   Loaded right after dossier.css. Every colour has one physical identity (see the depth
+   tokens in dossier.css): paper lies flat, orange is printed flush, cards and slabs rise,
+   lime is light emitted from slabs, drawn sheets float above everything. */
+
+/* ───────────── 1. paper tiers and grain ───────────── */
+.hp-shell[data-theme="dossier"] {
+  position: relative;
+  isolation: isolate;
+}
+.hp-shell[data-theme="dossier"]::after {
+  /* Printed stock: a static grain over everything, multiplied, never interactive. */
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background-image: var(--d-grain);
+  background-size: 160px 160px;
+  mix-blend-mode: multiply;
+  opacity: 0.16;
+}
+.hp-shell[data-theme="dossier"] .hp-rail,
+.hp-shell[data-theme="dossier"] .hp-context-sidebar {
+  background: var(--d-sheet);
+}
+.hp-shell[data-theme="dossier"] .hp-context-sidebar {
+  /* The index sheet sits a tone below the reading paper; no rule needed between them. */
+  box-shadow: none;
+}
+
+/* ───────────── 2. depth: each colour at its own height ───────────── */
+/* L2 sheets */
+.hp-shell[data-theme="dossier"] .hp-run-detail,
+.hp-shell[data-theme="dossier"] .hp-runstrip,
+.hp-shell[data-theme="dossier"] .hp-run-overview-result,
+.hp-shell[data-theme="dossier"] .hp-msg__file {
+  border-color: transparent;
+  box-shadow: var(--d-depth-2);
+}
+.hp-shell[data-theme="dossier"] .hp-run-detail {
+  border: 0;
+  border-left: 0;
+}
+/* L3 slabs */
+.hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content,
+.hp-shell[data-theme="dossier"] .hp-text-part pre,
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-header h2 {
+  box-shadow: var(--d-depth-3);
+}
+/* L4 light: lime only glows where it is emitted from ink */
+.hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content::before {
+  box-shadow: 0 0 12px 0 rgb(185 228 50 / 45%);
+}
+/* Stamp: the one solid orange, printed with a little uneven ink, never floating */
+.hp-shell[data-theme="dossier"] .hp-composer .hp-composer__send:not(:disabled),
+.hp-shell[data-theme="dossier"] .hp-empty-plate__tab {
+  background-color: var(--d-orange);
+  background-image: var(--d-grain);
+  background-size: 120px 120px;
+  background-blend-mode: multiply;
+  box-shadow: none;
+  color: var(--d-ink);
+}
+/* Registration: big figures carry a one-pixel orange misprint */
+.hp-shell[data-theme="dossier"]
+  :is(.hp-msg__ordinal, .hp-running-meta b, .hp-turn-ruler__head b, .hp-empty-plate b) {
+  text-shadow: var(--d-registration);
+}
+
+/* ───────────── 3. live signals ───────────── */
+/* Streaming reply: a lime block cursor at the end of the record (typewriter, 1 Hz). */
+.hp-shell[data-theme="dossier"] .hp-msg[data-status="pending"] .hp-answer-surface::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.95em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: var(--d-lime);
+  animation: hp-dossier-cursor 1s steps(1) infinite;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-msg[data-status="pending"]
+  .hp-answer-surface:has(.hp-execution-block)::after {
+  /* With a run card the cursor sits on its own line under the card. */
+  display: block;
+  margin: 12px 0 0;
+}
+@keyframes hp-dossier-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+/* Running card: a lime sweep across the head strip, open-ended, claims no progress. */
+.hp-shell[data-theme="dossier"] .hp-runstrip .hp-run-content {
+  position: relative;
+}
+.hp-shell[data-theme="dossier"] .hp-runstrip .hp-run-content::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--d-lime), transparent);
+  animation: hp-dossier-sweep 1.6s var(--d-move) infinite;
+}
+@keyframes hp-dossier-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+/* Running-head signal lamp: lime LIVE only for a reported live run, SYNC when degraded. */
+.hp-signal-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 12px;
+  padding: 2px 8px 2px 6px;
+  font-family: var(--d-display);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+.hp-signal-lamp::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.hp-signal-lamp[data-state="live"] {
+  background: var(--d-ink);
+  color: var(--d-inv);
+}
+.hp-signal-lamp[data-state="live"]::before {
+  background: var(--d-lime);
+  box-shadow: 0 0 8px rgb(185 228 50 / 80%);
+  animation: hp-dossier-pulse 1.6s ease-in-out infinite;
+}
+.hp-signal-lamp[data-state="sync"] {
+  border: 1px dashed var(--d-orange);
+  color: var(--d-orange-text);
+}
+.hp-signal-lamp[data-state="sync"]::before {
+  border: 1px solid var(--d-orange);
+}
+
+/* ───────────── 4. Lobe controls in dossier dress ───────────── */
+/* Strategy switch: an orange stamp slides under the label; the slot never resizes. */
+.hp-shell[data-theme="dossier"] .hp-strategy {
+  display: flex;
+  align-items: stretch;
+}
+.hp-shell[data-theme="dossier"] .hp-strategy .hp-strategy__root {
+  height: 40px;
+  padding: 3px;
+  border: 1px solid var(--d-slab-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.hp-shell[data-theme="dossier"] .hp-strategy .hp-strategy__item {
+  height: 32px;
+  min-width: 48px;
+  padding: 0 12px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--d-slab-label);
+  font-family: var(--d-cjk);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  transition: color 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"] .hp-strategy .hp-strategy__item:hover:not([data-pressed]) {
+  color: #f4f3f0;
+}
+.hp-shell[data-theme="dossier"] .hp-strategy .hp-strategy__item[data-pressed] {
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-strategy .hp-strategy__indicator {
+  /* A paper tag sliding on the slab (L2 on L3); the send key keeps the one orange stamp. */
+  border-radius: 0;
+  background: var(--d-card);
+  box-shadow: var(--d-depth-2);
+  transition-timing-function: var(--d-spring);
+  transition-duration: 0.45s;
+}
+.hp-shell[data-theme="dossier"] .hp-strategy[data-mode="plan_and_execute"] .hp-strategy__indicator {
+  /* Deep runs plan first: the tag carries a lime light along its foot. */
+  box-shadow:
+    var(--d-depth-2),
+    inset 0 -2px 0 var(--d-lime);
+}
+.hp-shell[data-theme="dossier"] .hp-strategy :disabled,
+.hp-shell[data-theme="dossier"] .hp-strategy [aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* Composer tools: quiet labels on the slab, orange glyphs. */
+.hp-shell[data-theme="dossier"] .hp-composer__tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--d-slab-label);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    color 0.3s var(--d-ease),
+    background-color 0.3s var(--d-ease);
+}
+.hp-shell[data-theme="dossier"] .hp-composer__tool svg {
+  color: var(--d-orange);
+}
+.hp-shell[data-theme="dossier"] .hp-composer__tool:hover,
+.hp-shell[data-theme="dossier"] .hp-composer__tool[data-open] {
+  background: rgb(255 255 255 / 7%);
+  color: #f4f3f0;
+}
+.hp-shell[data-theme="dossier"] .hp-composer__tool[data-open] {
+  /* The drawn sheet's anchor stays lit while it is out. */
+  box-shadow: inset 0 -2px 0 var(--d-orange);
+}
+
+/* The drawn file sheet (L5): a card with a rear sheet, an ink tab and a leader to its trigger. */
+.hp-file-sheet-popup.hp-file-sheet-popup {
+  position: relative;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--d-card);
+  box-shadow: var(--d-depth-5);
+  color: var(--d-ink);
+  font-family: var(--d-cjk);
+  overflow: visible;
+}
+.hp-file-sheet-popup.hp-file-sheet-popup::before {
+  /* Rear sheet, offset up-right like the identity file's back plate. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--d-sheet);
+  box-shadow: 0 0 0 1px rgb(17 18 20 / 8%);
+  transform: translate(10px, -10px);
+}
+.hp-file-sheet-popup.hp-file-sheet-popup::after {
+  /* Leader: a ruled line down to the trigger, ending in a dot. */
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: 100%;
+  width: 7px;
+  height: 18px;
+  background:
+    radial-gradient(circle at 3.5px 15px, var(--d-ink) 3px, transparent 3.5px),
+    linear-gradient(var(--d-ink), var(--d-ink)) 3px 0 / 1px 14px no-repeat;
+}
+.hp-file-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--d-ink);
+  color: var(--d-inv);
+  font-family: var(--d-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+.hp-file-sheet__head b {
+  font-family: var(--d-display);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.hp-file-sheet__note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  color: var(--d-mute);
+  font-size: 13px;
+}
+.hp-file-sheet__note[role="alert"] {
+  color: var(--d-orange-text);
+  border-left: 3px solid var(--d-orange);
+}
+.hp-file-sheet__list {
+  max-height: 272px;
+  margin: 0;
+  padding: 8px 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.hp-file-sheet__list button,
+.hp-file-sheet__more,
+.hp-file-sheet__note button {
+  font: inherit;
+  cursor: pointer;
+}
+.hp-file-sheet__list button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--d-ink);
+  text-align: left;
+  transition: background-color 0.3s var(--d-ease);
+}
+.hp-file-sheet__list button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0;
+  height: 18px;
+  background: var(--d-orange);
+  transform: translateY(-50%);
+  transition: width 0.4s var(--d-spring);
+}
+.hp-file-sheet__list button:hover:not(:disabled),
+.hp-file-sheet__list button:focus-visible {
+  background: rgb(17 18 20 / 4%);
+}
+.hp-file-sheet__list button:hover:not(:disabled)::before,
+.hp-file-sheet__list button:focus-visible::before {
+  width: 4px;
+}
+.hp-file-sheet__list button:disabled {
+  color: var(--d-mute);
+  cursor: not-allowed;
+}
+.hp-file-sheet__index {
+  font-family: var(--d-mono);
+  font-size: 11px;
+  color: var(--d-mute);
+  font-variant-numeric: tabular-nums;
+}
+.hp-file-sheet__name {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hp-file-sheet__kind {
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  font-family: var(--d-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.hp-file-sheet__more {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px 12px;
+  height: 32px;
+  border: 1px solid var(--d-ink);
+  background: transparent;
+  color: var(--d-ink);
+  font-size: 12px;
+  transition:
+    background-color 0.3s var(--d-ease),
+    color 0.3s var(--d-ease);
+}
+.hp-file-sheet__more:hover:not(:disabled) {
+  background: var(--d-ink);
+  color: var(--d-inv);
+}
+.hp-file-sheet__note button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--d-ink);
+  background: transparent;
+  color: var(--d-ink);
+}
+
+/* Tooltip: an ink chip with an orange edge. */
+.hp-dossier-tooltip.hp-dossier-tooltip,
+body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] [role="tooltip"] {
+  padding: 5px 10px 5px 12px;
+  border: 0;
+  border-left: 3px solid var(--d-orange);
+  border-radius: 0;
+  background: var(--d-ink);
+  box-shadow: var(--d-depth-3);
+  color: var(--d-inv);
+  font-family: var(--d-cjk);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* ───────────── 5. reading grid: two vertical lines every edge falls on ───────────── */
+.hp-shell[data-theme="dossier"] .hp-main-canvas {
+  container: canvas / inline-size;
+}
+.hp-shell[data-theme="dossier"] .hp-canvas-header {
+  padding: 24px var(--read-ruler) 16px var(--read-inset);
+  gap: 16px;
+  align-items: end;
+}
+.hp-shell[data-theme="dossier"] .hp-canvas-heading {
+  display: grid;
+  grid-template-columns: var(--read-margin) minmax(0, var(--read-body));
+  column-gap: var(--read-gap);
+  align-items: end;
+  flex: 1;
+  min-width: 0;
+}
+.hp-shell[data-theme="dossier"] .hp-page-context {
+  grid-column: 1;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-align: right;
+}
+.hp-shell[data-theme="dossier"] .hp-canvas-heading > :not(.hp-page-context) {
+  grid-column: 2;
+  min-width: 0;
+}
+.hp-shell[data-theme="dossier"] .hp-canvas-header::after {
+  left: var(--read-inset);
+  right: var(--read-ruler);
+  background: linear-gradient(
+    90deg,
+    var(--d-line) 0 calc(var(--read-margin) + var(--read-gap)),
+    var(--d-ink) calc(var(--read-margin) + var(--read-gap))
+      calc(var(--read-margin) + var(--read-gap) + 320px),
+    var(--d-line) calc(var(--read-margin) + var(--read-gap) + 320px)
+  );
+}
+.hp-shell[data-theme="dossier"] .hp-canvas-header::before {
+  left: calc(var(--read-inset) + var(--read-margin) + var(--read-gap) + 320px);
+}
+.hp-shell[data-theme="dossier"] .hp-thread__viewport {
+  padding: 40px var(--read-ruler) 48px var(--read-inset);
+}
+.hp-shell[data-theme="dossier"] .hp-msg {
+  grid-template-columns: var(--read-margin) minmax(0, var(--read-body));
+  column-gap: var(--read-gap);
+  justify-content: start;
+  margin: 0 0 48px;
+}
+.hp-shell[data-theme="dossier"] .hp-msg__meta {
+  margin-bottom: 12px;
+}
+.hp-shell[data-theme="dossier"] .hp-execution-block {
+  margin: 24px 0 0;
+}
+.hp-shell[data-theme="dossier"] .hp-text-part + * {
+  margin-top: 16px;
+}
+.hp-shell[data-theme="dossier"] :is(.hp-loadmore, .hp-reading-folded, .hp-thread-empty) {
+  margin-left: calc(var(--read-margin) + var(--read-gap));
+  margin-right: 0;
+  max-width: var(--read-body);
+}
+.hp-shell[data-theme="dossier"] .hp-loadmore {
+  justify-content: flex-start;
+  margin-bottom: 32px;
+}
+.hp-shell[data-theme="dossier"] .hp-reading-folded {
+  margin-left: calc(var(--read-inset) + var(--read-margin) + var(--read-gap));
+}
+.hp-shell[data-theme="dossier"] .hp-thread-bottom {
+  left: calc(var(--read-inset) + var(--read-margin) + var(--read-gap));
+  transform: none;
+}
+
+/* Execution sheet: fixed columns, one 48px row, the meta strip under it. */
+.hp-shell[data-theme="dossier"] .hp-run-detail {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  min-height: 48px;
+}
+.hp-shell[data-theme="dossier"] .hp-run-reference-kind {
+  justify-content: center;
+  padding: 0;
+}
+.hp-shell[data-theme="dossier"] .hp-run-reference-copy {
+  padding: 14px 0;
+}
+.hp-shell[data-theme="dossier"] .hp-run-card-status {
+  margin-right: 16px;
+}
+.hp-shell[data-theme="dossier"] .hp-run-card-meta {
+  padding: 8px 16px;
+}
+.hp-shell[data-theme="dossier"] .hp-run-content {
+  padding: 16px;
+}
+
+/* Composer: the slab sits in the body column; its label lives in the margin column. */
+.hp-shell[data-theme="dossier"] .hp-composer {
+  width: auto;
+  max-width: var(--read-body);
+  margin: 0 var(--read-ruler) 24px calc(var(--read-inset) + var(--read-margin) + var(--read-gap));
+  padding: 0;
+  box-shadow: var(--d-depth-3);
+  transition:
+    box-shadow 0.4s var(--d-ease),
+    transform 0.4s var(--d-spring);
+}
+.hp-shell[data-theme="dossier"] .hp-composer::before {
+  /* AUTHORIZATION KEY, set vertically in the margin column beside the slab. */
+  left: auto;
+  right: calc(100% + var(--read-gap));
+  bottom: 0;
+  margin: 0;
+  padding: 0 0 22px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  background: linear-gradient(var(--d-ink), var(--d-ink)) center top / 4px 14px no-repeat;
+  font-size: 9px;
+  letter-spacing: 0.28em;
+  white-space: nowrap;
+}
+.hp-shell[data-theme="dossier"] .hp-composer:focus-within {
+  box-shadow: var(--d-depth-3-lift);
+  transform: translateY(-2px);
+}
+.hp-shell[data-theme="dossier"] .hp-composer:focus-within::after {
+  box-shadow: 0 0 12px rgb(185 228 50 / 60%);
+}
+.hp-shell[data-theme="dossier"] .hp-composer__attachments,
+.hp-shell[data-theme="dossier"] .hp-resource-chips {
+  padding: 16px 20px 0;
+  gap: 8px;
+}
+.hp-shell[data-theme="dossier"] .hp-composer__input {
+  padding: 16px 20px 12px;
+}
+.hp-shell[data-theme="dossier"] .hp-composer__actions {
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 8px 8px 12px;
+  border-top: 1px solid var(--d-slab-line);
+  padding-top: 8px;
+}
+.hp-shell[data-theme="dossier"] .hp-composer__file-actions {
+  gap: 4px;
+}
+.hp-shell[data-theme="dossier"] .hp-composer__submit {
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--d-slab-line);
+}
+/* Grants are paper tags clipped to the slab: L2 on L3, a lime light where it is live. */
+.hp-shell[data-theme="dossier"] .hp-resource-chip {
+  border: 0;
+  background: var(--d-card);
+  box-shadow: var(--d-depth-2);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-resource-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: var(--d-lime);
+  box-shadow: 0 0 6px rgb(185 228 50 / 90%);
+}
+.hp-shell[data-theme="dossier"] .hp-resource-chip button {
+  border-left: 1px solid var(--d-line);
+  color: var(--d-mute);
+}
+
+/* Index sheet rhythm: one 24px inset everywhere, controls the same height. */
+.hp-shell[data-theme="dossier"] .hp-sidebar__header {
+  padding: 32px 24px 16px;
+}
+.hp-shell[data-theme="dossier"] .hp-sidebar__header .rt-Button {
+  height: 36px;
+}
+.hp-shell[data-theme="dossier"] .hp-conversation-search {
+  margin: 0 24px 8px;
+}
+.hp-shell[data-theme="dossier"] .hp-sidebar__list {
+  padding: 0 24px 24px;
+}
+.hp-shell[data-theme="dossier"] .hp-conversation-group {
+  margin: 16px 0 8px;
+}
+.hp-shell[data-theme="dossier"] .hp-conv {
+  min-height: 44px;
+}
+.hp-shell[data-theme="dossier"] .hp-conv::before {
+  left: -24px;
+  transition: width 0.45s var(--d-spring);
+}
+.hp-shell[data-theme="dossier"] .hp-sidebar-context {
+  margin: 0 24px 24px;
+}
+.hp-shell[data-theme="dossier"] .hp-rail {
+  gap: 40px;
+  padding: 32px 0 24px;
+}
+.hp-shell[data-theme="dossier"] .hp-rail nav {
+  gap: 8px;
+}
+.hp-shell[data-theme="dossier"] .hp-rail nav button {
+  min-height: 64px;
+}
+
+/* ───────────── 6. linkage: variable parts move the rest ───────────── */
+.hp-shell[data-theme="dossier"] .hp-reading {
+  transition:
+    opacity 0.3s var(--d-ease),
+    filter 0.3s var(--d-ease);
+}
+/* A drawn sheet pushes the record back a layer; keyboard focus stays with the sheet. */
+.hp-shell[data-theme="dossier"]:has(.hp-file-trigger[data-open]) .hp-reading {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+/* Writing: the slab rises, the record recedes a little. */
+.hp-shell[data-theme="dossier"] .hp-thread:has(.hp-composer:focus-within) .hp-reading {
+  opacity: 0.9;
+}
+/* An arriving Inspector briefly pushes the canvas back; the reading grid does not move. */
+.hp-shell[data-theme="dossier"].hp-shell--inspecting .hp-main-canvas {
+  animation: hp-dossier-recede 520ms var(--d-ease) backwards;
+}
+@keyframes hp-dossier-recede {
+  /* Brightness only: the trigger must not move while the leader measures it. */
+  35% {
+    filter: brightness(0.95) saturate(0.85);
+  }
+}
+/* A run card arriving under a reply unfolds from its top edge. */
+.hp-shell[data-theme="dossier"] .hp-execution-block > * {
+  animation: hp-dossier-unfold 420ms var(--d-ease) backwards;
+}
+@keyframes hp-dossier-unfold {
+  from {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0.4;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
+/* ───────────── 7. Inspector: spring docking and staged assembly ───────────── */
+.hp-shell[data-theme="dossier"] .hp-inspector {
+  /* Lit from the upper left: a bright left edge and a contact shadow onto the canvas. */
+  border-left: 2px solid var(--d-ink);
+  box-shadow:
+    inset 1px 0 0 rgb(255 255 255 / 70%),
+    -10px 0 24px -16px rgb(var(--d-shadow-tint) / 50%);
+  animation: hp-dossier-dock 560ms var(--d-spring) backwards;
+}
+@supports not (animation-timing-function: linear(0, 1)) {
+  .hp-shell[data-theme="dossier"] .hp-inspector {
+    animation-timing-function: var(--d-move);
+  }
+}
+@keyframes hp-dossier-dock {
+  /* Geometry never moves: filament.ts measures the title and cancels if it shifts.
+     The sheet is wiped in from its spine instead, with the spring's overshoot. */
+  from {
+    opacity: 0.35;
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-body {
+  position: relative;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-body::after {
+  /* Hex texture echoing the identity file, fading toward the content. */
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 70%;
+  height: 40%;
+  max-height: 420px;
+  background: url("/identity/hex.png");
+  opacity: 0.35;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(135deg, transparent 35%, #000);
+  mask-image: linear-gradient(135deg, transparent 35%, #000);
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-presentation {
+  position: relative;
+  z-index: 1;
+}
+/* Receiving: the sheet assembles itself while the leader flies (pure decoration). */
+.hp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: hidden;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving i {
+  display: block;
+  height: 1px;
+  background: var(--d-ink);
+  transform-origin: 0 50%;
+  animation: hp-dossier-draw 420ms var(--d-move) backwards;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving .hp-assembly-plate {
+  width: 100%;
+  height: 34px;
+  background: var(--d-tab);
+  box-shadow: inset 0 -2px 0 var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving .hp-assembly-chip {
+  width: 100%;
+  height: 18px;
+  margin-top: 10px;
+  background: var(--d-ink);
+  animation-delay: 80ms;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving .hp-assembly-row {
+  width: 100%;
+  background: var(--d-line);
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving .hp-assembly-row:nth-of-type(3) {
+  animation-delay: 160ms;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving .hp-assembly-row:nth-of-type(4) {
+  width: 82%;
+  animation-delay: 220ms;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving .hp-assembly-row:nth-of-type(5) {
+  animation-delay: 280ms;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving .hp-assembly-row:nth-of-type(6) {
+  width: 64%;
+  animation-delay: 340ms;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-receiving .hp-assembly-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--d-lime);
+  box-shadow: 0 0 10px rgb(185 228 50 / 70%);
+  animation: hp-dossier-scan 900ms var(--d-move) infinite;
+}
+@keyframes hp-dossier-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes hp-dossier-scan {
+  from {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(180px);
+    opacity: 0;
+  }
+}
+/* Shown: replace the old 160ms fade with a staged assembly of the real parts. */
+.hp-shell[data-theme="dossier"]
+  .hp-inspector-presentation[data-inspector-content="shown"][data-inspector-arrived="true"]
+  > [data-inspector-gate] {
+  animation: none;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-inspector-presentation[data-inspector-content="shown"]
+  :is(
+    .hp-run-inspector,
+    .hp-run-overview,
+    .hp-file-inspector,
+    .hp-artifact-inspector,
+    .hp-task-inspector
+  )
+  > * {
+  animation: hp-dossier-assemble 440ms var(--d-spring) backwards;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-inspector-presentation[data-inspector-content="shown"]
+  :is(.hp-run-overview, .hp-file-inspector, .hp-artifact-inspector, .hp-task-inspector)
+  > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-inspector-presentation[data-inspector-content="shown"]
+  :is(.hp-run-overview, .hp-file-inspector, .hp-artifact-inspector, .hp-task-inspector)
+  > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-inspector-presentation[data-inspector-content="shown"]
+  :is(.hp-run-overview, .hp-file-inspector, .hp-artifact-inspector, .hp-task-inspector)
+  > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-inspector-presentation[data-inspector-content="shown"]
+  :is(.hp-run-overview, .hp-file-inspector, .hp-artifact-inspector, .hp-task-inspector)
+  > :nth-child(n + 5) {
+  animation-delay: 240ms;
+}
+@keyframes hp-dossier-assemble {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(1px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+/* Labels open their width first, then show their words. */
+.hp-shell[data-theme="dossier"] .hp-run-overview-facts::before,
+.hp-shell[data-theme="dossier"] .hp-run-overview-result::before {
+  animation: hp-dossier-chip 520ms var(--d-move) backwards;
+}
+@keyframes hp-dossier-chip {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    color: transparent;
+  }
+  60% {
+    clip-path: inset(0 0 0 0);
+    color: transparent;
+  }
+}
+/* Rules draw from their start point. */
+.hp-shell[data-theme="dossier"] .hp-inspector-tabs::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--d-ink);
+  transform-origin: 0 50%;
+  animation: hp-dossier-draw 480ms var(--d-move) backwards;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-tabs {
+  box-shadow: none;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-tabs [role="tab"] {
+  transition:
+    background-color 0.3s var(--d-ease),
+    color 0.3s var(--d-ease),
+    transform 0.4s var(--d-spring);
+}
+.hp-shell[data-theme="dossier"] .hp-inspector-tabs [role="tab"][aria-selected="true"] {
+  transform: translateY(-2px);
+}
+/* Header controls arrive with the content instead of popping in. */
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-header-actions > * {
+  animation: hp-dossier-slide 300ms var(--d-ease) backwards;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-header-actions > :nth-child(2) {
+  animation-delay: 60ms;
+}
+@keyframes hp-dossier-slide {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+/* Arrival: the nameplate is wiped orange to ink while the title lands. */
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-header h2 {
+  position: relative;
+  overflow: hidden;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-inspector
+  .hp-surface-header
+  h2:has(.hp-inspector-title-arrival)::after,
+.hp-shell[data-theme="dossier"]
+  .hp-inspector
+  .hp-surface-header
+  h2.hp-inspector-title-arrival::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--d-orange);
+  animation: hp-dossier-wipe 180ms var(--d-move) forwards;
+  pointer-events: none;
+}
+@keyframes hp-dossier-wipe {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(101%);
+  }
+}
+/* The leader: an ink line with an orange head and a lime echo. Timing stays with filament.ts. */
+body:has(.hp-shell[data-theme="dossier"]) .hp-filament-core {
+  stroke: #111214;
+}
+body:has(.hp-shell[data-theme="dossier"]) .hp-filament-shell {
+  stroke: rgb(255 123 0 / 22%);
+  stroke-width: 6;
+}
+body:has(.hp-shell[data-theme="dossier"]) .hp-filament-echo {
+  stroke: rgb(185 228 50 / 85%);
+}
+body:has(.hp-shell[data-theme="dossier"]) :is(.hp-filament-head, .hp-filament-spark) {
+  fill: #ff7b00;
+}
+/* Closing: the existing 680ms placeholder, dressed as the panel wiping out to the right. */
+.hp-shell[data-theme="dossier"] .hp-inspector-exit {
+  border-left: 2px solid var(--d-ink);
+  background: var(--d-card);
+}
+
+/* ───────────── 8. narrow canvases and reduced motion ───────────── */
+@container canvas (max-width: 600px) {
+  .hp-shell[data-theme="dossier"] .hp-msg,
+  .hp-shell[data-theme="dossier"] .hp-canvas-heading {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .hp-shell[data-theme="dossier"] .hp-canvas-heading > :not(.hp-page-context),
+  .hp-shell[data-theme="dossier"] .hp-page-context {
+    grid-column: 1;
+  }
+  .hp-shell[data-theme="dossier"] .hp-page-context {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+  }
+  .hp-shell[data-theme="dossier"] .hp-msg__marker {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0 0 4px;
+    border-right: 0;
+    border-bottom: 1px solid var(--d-ink);
+  }
+  .hp-shell[data-theme="dossier"] .hp-composer {
+    margin-left: var(--read-inset);
+  }
+  .hp-shell[data-theme="dossier"] .hp-composer::before {
+    display: none;
+  }
+  .hp-shell[data-theme="dossier"] :is(.hp-loadmore, .hp-reading-folded, .hp-thread-empty) {
+    margin-left: 0;
+  }
+  .hp-shell[data-theme="dossier"] .hp-thread-bottom {
+    left: var(--read-inset);
+  }
+  .hp-shell[data-theme="dossier"] .hp-canvas-header::after {
+    background: linear-gradient(90deg, var(--d-ink) 0 160px, var(--d-line) 160px);
+  }
+  .hp-shell[data-theme="dossier"] .hp-canvas-header::before {
+    left: calc(var(--read-inset) + 160px);
+  }
+}
+@media (max-width: 959px) {
+  .hp-shell[data-theme="dossier"] {
+    --read-base: 16px;
+    --read-ruler: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-shell[data-theme="dossier"] *,
+  .hp-shell[data-theme="dossier"] *::before,
+  .hp-shell[data-theme="dossier"] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.hp-shell[data-theme="dossier"][data-spatial-motion="reduced"] .hp-inspector,
+.hp-shell[data-theme="dossier"][data-spatial-motion="reduced"] .hp-main-canvas {
+  animation: none !important;
+}
+
+/* ───────────── fixes after the first round-2 pass ───────────── */
+.hp-shell[data-theme="dossier"] .hp-composer {
+  align-self: stretch;
+}
+.hp-shell[data-theme="dossier"] .hp-thread-empty {
+  align-self: flex-start;
+  justify-self: start;
+}
+.hp-shell[data-theme="dossier"] .hp-runstrip .hp-run-detail {
+  box-shadow: none;
+}
+.hp-shell[data-theme="dossier"] .hp-msg[data-status="pending"] .hp-answer-surface::after {
+  position: static;
+  inset: auto;
+  border: 0;
+  transform: none;
+}
+@media (max-width: 599px) {
+  .hp-shell[data-theme="dossier"] .hp-composer__actions {
+    gap: 8px;
+  }
+  .hp-shell[data-theme="dossier"] .hp-composer__submit {
+    margin-left: auto;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* ───────────── round 3: four inks, a free reading column ───────────── */
+/* The reading grid centres in whatever canvas is left. The inset is resolved against the
+   canvas container, so opening or closing the Inspector changes it and the column glides. */
+.hp-shell[data-theme="dossier"] {
+  --read-base: 40px;
+  /* outQuint: decisive, no overshoot — a turning point would look "settled" to the leader. */
+  --d-glide: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hp-shell[data-theme="dossier"] .hp-main-canvas {
+  --read-inset: calc(
+    var(--read-base) +
+      max(
+        0px,
+        (
+            100cqw - var(--read-base) - var(--read-margin) - var(--read-gap) - var(--read-body) -
+              var(--read-ruler)
+          ) /
+          2
+      )
+  );
+}
+/* 420ms keeps the glide inside filament.ts's 600ms settle window: the leader waits for the
+   column to stop, then departs from where the card actually is. */
+.hp-shell[data-theme="dossier"] :is(.hp-thread__viewport, .hp-canvas-header) {
+  transition: padding-left 420ms var(--d-glide);
+}
+.hp-shell[data-theme="dossier"] .hp-canvas-header::before,
+.hp-shell[data-theme="dossier"] .hp-canvas-header::after,
+.hp-shell[data-theme="dossier"] .hp-thread-bottom {
+  transition: left 420ms var(--d-glide);
+}
+.hp-shell[data-theme="dossier"] .hp-composer {
+  transition:
+    margin-left 420ms var(--d-glide),
+    box-shadow 0.4s var(--d-ease),
+    transform 0.4s var(--d-spring);
+}
+.hp-shell[data-theme="dossier"] :is(.hp-loadmore, .hp-reading-folded) {
+  transition: margin-left 420ms var(--d-glide);
+}
+
+/* Four inks, four printing techniques — the same black, never the same material.
+   1. Solid ink: the composer, the one live device. A faint sheen; the only slab that glows. */
+.hp-shell[data-theme="dossier"] .hp-composer {
+  background: linear-gradient(180deg, #1b1c1f 0%, var(--d-ink) 42%);
+}
+
+/* 2. Carbon copy: the operator's request is a filed duplicate — graphite with a dot screen,
+   its paper original peeking out behind the upper-left edge. */
+.hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content {
+  background-color: #2b2c30;
+  background-image: radial-gradient(rgb(242 240 235 / 9%) 0.7px, transparent 1.1px);
+  background-size: 4px 4px;
+  box-shadow:
+    -6px -6px 0 0 var(--d-tab),
+    -6px -6px 0 1px rgb(17 18 20 / 10%),
+    0 14px 30px -20px rgb(17 18 20 / 55%);
+  color: #ecebe6;
+}
+.hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content::before {
+  /* Printed edge, not emitted light: the glow stays with the composer. */
+  width: 2px;
+  background: var(--d-lime);
+  box-shadow: none;
+}
+
+/* 3. Hatching: machine parts of a run — the RUN cell and the live head strip are ruled
+   diagonally, like a mechanical drawing's section fill. */
+.hp-shell[data-theme="dossier"] .hp-run-reference-kind,
+.hp-shell[data-theme="dossier"] .hp-runstrip::before {
+  background: repeating-linear-gradient(135deg, var(--d-ink) 0 5px, #2c2d31 5px 6.5px);
+}
+.hp-shell[data-theme="dossier"] .hp-runstrip .hp-run-reference-kind {
+  background: transparent;
+}
+
+/* Code is read, not operated: a proof sheet on paper with an ink rule, not another slab. */
+.hp-shell[data-theme="dossier"] .hp-text-part pre {
+  background: var(--d-tab);
+  box-shadow:
+    inset 3px 0 0 var(--d-ink),
+    var(--d-depth-2);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-text-part pre::before {
+  color: var(--d-mute);
+}
+
+/* 4. Outline: the Inspector's nameplate is an engraved frame, not a filled block, so the
+   capture ornament draws visibly around it. Nothing clips it. */
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-header h2 {
+  overflow: visible;
+  min-height: 52px;
+  padding: 0 20px 0 18px;
+  background: transparent;
+  box-shadow:
+    inset 0 0 0 1px var(--d-ink),
+    inset 6px 0 0 var(--d-ink);
+  color: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-header h2 .hp-inspector-receiver,
+.hp-shell[data-theme="dossier"] .hp-run-identity .hp-object-kind {
+  color: var(--d-ink) !important;
+}
+.hp-shell[data-theme="dossier"] .hp-inspector .hp-surface-header h2::before {
+  /* A registration tick at the frame's corner, offset like a misprint. */
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  border-top: 1px solid var(--d-orange);
+  border-right: 1px solid var(--d-orange);
+  pointer-events: none;
+}
+/* Arrival: an orange rule sweeps along the frame's foot instead of a filled wipe. */
+.hp-shell[data-theme="dossier"]
+  .hp-inspector
+  .hp-surface-header
+  h2:has(.hp-inspector-title-arrival)::after,
+.hp-shell[data-theme="dossier"]
+  .hp-inspector
+  .hp-surface-header
+  h2.hp-inspector-title-arrival::after {
+  inset: auto 0 -1px 0;
+  height: 3px;
+  transform-origin: 0 50%;
+  animation: hp-dossier-rule 180ms var(--d-move) forwards;
+}
+@keyframes hp-dossier-rule {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+/* The capture ornament in dossier inks: an ink main stroke, an orange branch, lime light. */
+.hp-shell[data-theme="dossier"] .hp-run-reception > .hp-capture-dual {
+  filter: none;
+}
+.hp-shell[data-theme="dossier"] .hp-run-reception > .hp-capture-dual .cap-main {
+  stroke: var(--d-ink);
+}
+.hp-shell[data-theme="dossier"] .hp-run-reception > .hp-capture-dual .cap-branch {
+  stroke: var(--d-orange);
+}
+.hp-shell[data-theme="dossier"] .hp-run-reception > .hp-capture-dual .cap-echo {
+  stroke: var(--d-faint);
+  stroke-opacity: 0.9;
+}
+.hp-shell[data-theme="dossier"]
+  .hp-run-reception
+  > .hp-capture-dual
+  :is(.cap-flow-core, .cap-flow-halo) {
+  stroke: var(--d-lime);
+}
+.hp-shell[data-theme="dossier"] .hp-run-reception > .hp-capture-dual :is(.cap-dock, .cap-arrival) {
+  fill: var(--d-orange);
+  stroke: var(--d-card);
+}
+.hp-shell[data-theme="dossier"] .hp-run-reception > .hp-capture-dual .cap-dock-aura {
+  fill: rgb(255 123 0 / 35%);
+}

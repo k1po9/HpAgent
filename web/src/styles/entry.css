@@ -102,7 +102,7 @@
 }
 .hp-recovery-detail button {
   border: 1px solid var(--hp-control-border);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 8px 20px;
   background: var(--hp-surface);
   color: var(--hp-text);

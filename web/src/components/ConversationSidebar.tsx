@@ -61,12 +61,18 @@ export function ConversationSidebar({
   );
   const groups = ["今天", "昨天", "近 7 天", "更早"];
   const selected = conversations.find((c) => c.conversation_id === activeConversationId);
+  // Position in the loaded list: a filing number, not a server identifier.
+  const ordinal = new Map(conversations.map((c, i) => [c.conversation_id, i + 1]));
   return (
     <Box ref={feedbackRef} className="hp-sidebar">
       <Flex direction="column" style={{ height: "100%" }}>
         <Flex direction="column" align="stretch" className="hp-sidebar__header">
           <span className="hp-sidebar-eyebrow" aria-hidden="true">
-            AI / CONVERSATIONS
+            <b>INDEX</b>
+            <span>
+              {String(conversations.length).padStart(2, "0")}
+              {hasMore ? "+" : ""} FILED
+            </span>
           </span>
           <Heading as="h2" size="3" weight="bold">
             对话记录
@@ -119,7 +125,10 @@ export function ConversationSidebar({
           {groups.map((group) => (
             <div key={group}>
               {filtered.some((c) => conversationDateGroup(c.updated_at, today) === group) && (
-                <h3 className="hp-conversation-group">{group}</h3>
+                <h3 className="hp-conversation-group">
+                  <span>{group}</span>
+                  <i aria-hidden="true" />
+                </h3>
               )}
               {filtered
                 .filter((c) => conversationDateGroup(c.updated_at, today) === group)
@@ -135,7 +144,9 @@ export function ConversationSidebar({
                       conversation.conversation_id === activeConversationId ? "true" : undefined
                     }
                   >
-                    <MessageSquare className="hp-conv-icon" size={18} aria-hidden="true" />
+                    <span className="hp-conv-ordinal" aria-hidden="true">
+                      {String(ordinal.get(conversation.conversation_id) ?? 0).padStart(2, "0")}
+                    </span>
                     <Text className="hp-conv-title" size="2">
                       {conversation.title || "未命名对话"}
                     </Text>
