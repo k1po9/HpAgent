@@ -1,52 +1,28 @@
 # 扩展 HpAgent
 
-## 添加工具
+先判断改动属于一次普通工具、一个可恢复的专业调用，还是整个有限 Run 的顶层策略。三者的执行与结果边界见[能力架构](../architecture/capabilities.md)。
 
-在对应的 `src/sandbox/tools/` Adapter 下实现工具，声明 Schema、Side-effect 和 Idempotency Metadata，在 Tool Registry 中注册，并添加聚焦的契约测试。任何写操作都必须使用当前 Execution Identity，并遵守 Workspace、File、Approval、Budget 与 Fencing 边界。
+## 添加普通工具
 
-## 添加 MCP 能力
+1. 在[工具来源](../../src/sandbox/tools/)声明可信 Pydantic 参数、名称、结果与副作用类别。原生工具看[工厂映射](../../src/sandbox/tools/local/__init__.py)和[路由约定](../../src/sandbox/tools/routing/contracts.py)。文件工具从当前 Run 的候选、操作权限与输出发布入口取资源。
+2. 核对 [Worker 声明目录](../../src/bootstrap/worker_dependencies.py)和 [SandboxManager](../../src/sandbox/sandbox_manager.py)的 Execution 实例注册。将名字分配到 [agent_tools.yaml](../../config/agent_tools.yaml) 的目标角色。描述与参数 schema 由可信实现提供，角色配置不授予资源权限。
+3. 检查无资源、越权、选择降级和正常结果。写入型工具应验证原 Operation 重放、取消与未知副作用。参考[工具契约](../architecture/tools.md)和[现有注册测试](../../test/test_tool_registration_contract.py)。
 
-在 `config/mcp/servers.yaml` 声明 Server，凭据使用环境变量，并通过 `python scripts/check/mcp-health.py` 验证发现与初始化。MCP Adapter 必须遵循与本地工具相同的 Action Result 和副作用语义。
+## 添加 MCP 或 Instruction Skill
 
-## 添加应用能力
+MCP 在[服务配置](../../config/mcp/servers.yaml)声明连接和启用状态，凭据由环境传入。[MCP Adapter](../../src/sandbox/tools/adapters/mcp.py)归一工具 schema 与结果，可信副作用仍由实现决定。检查连接发现、角色分配和执行注册。真实 MCP 健康检查可能连接目标服务，按[脚本入口](../../scripts/README.md)执行。
 
-领域规则放入 Domain Package，协调逻辑放入 Application Service，Provider/Storage 细节放入 Adapter。需要事务性接收的持久化工作通过 PostgreSQL + Outbox 进入系统。Web 与 QQ 继续作为统一命令边界之上的表现层。
+Instruction Skill 按 [SKILL.md 解析器](../../src/sandbox/tools/skills/skillmd.py)的规则提供元数据与正文，并通过 [Worker 加载](../../src/bootstrap/worker_dependencies.py)与角色分配。当前加载入口只接收 Instruction；执行说明见[工具架构](../architecture/tools.md)。
 
-Chat 从 `application/chat/service.py` 组合 SendMessage、RetryChatRun 与共享 CancelRun；Work 从 `application/work/service.py` 组合 AcceptWork、AdvanceWork，调度从 `application/work/scheduler.py` 进入。QQ 身份/receipt 在 `application/surfaces/conversation.py`，显式 Artifact 写事务在 `application/artifacts/commands.py`。组合根引用这些实际实现，纯兼容命令和策略模块已移除；仓储与编排调用边界见代码地图。
+## 添加可组合能力
 
-服务门面只保留实际使用的业务命令、查询及事务协作入口。Chat 保留 QQ 使用的 database、conversations、messages、runs，以及测试使用的 outbox 和 agent_policy；其余依赖直接由用例使用。Work 的内部幂等、响应组装、锁和关联操作直接调用 dependencies；integration_command 复用同一 dependencies，不经过私有透传。Artifact 的创建/版本与查询、WorkScheduleService 的 run_once/dispatch_due/occurrence 均有调用方，继续保留。
+1. 对照 [CapabilityDefinition](../../src/run_domain/capability_contracts.py)声明版本、输入、服务、结果与约束。从现有 [Text](../../src/agent_activities/text_result.py) 或 [HTML](../../src/web_artifacts/local.py)找最贴近的实现。
+2. 在[静态组合目录](../../src/agent_activities/composition.py)登记 definition、binding、Workflow、Activity 和队列。由[组合根](../../src/bootstrap/durable_runtime.py)注入实现，更新被允许的角色分配。检查未配置服务也能注册兼容历史，准入仍应拒绝不可运行的调用。
+3. 使用共享 invocation、segment 和 Operation 边界。父侧通过准确 ResultRef 采用、保存和登记证据。覆盖取消、重复响应、过期 fence 和父 revision。[能力结果契约](../architecture/capabilities.md#父侧采用与验收)
 
-独立命令的 execute 拥有 UoW 和有限事务重试；execute_in_uow 借用调用方事务，不提交、不另开连接。Repository 接收 UoW 执行指定表的 SQL，应用协调状态、事件、通知和 Outbox 同事务提交；提交后才调用外部服务。QQ Work 控制沿 WorkCommandService(uow) 保留原嵌套 savepoint，Work 调度的评估与 dispatch 仍是两个事务。具体边界以[事务所有权表](../architecture/execution.md#unitofwork-所有权)为准。
+## 修改顶层策略、应用命令或 Workflow
 
-测试先选[已有业务行为断言](testing.md#业务命令与持久化选测)，只有实际接缝缺少可观察证据时才补测试。不要用目录存在、重复实现或私有函数调用断言代替幂等、权限、并发与原子性结果；迁移链及历史回放 fixture 是正式执行输入，不能作为临时文件清理。
-
-## 添加 Temporal Workflow 或 Activity
-
-- Workflow 必须保持确定性，I/O 放入 Activity。
-- 使用稳定的 Workflow、Run 与 Operation ID。
-- 明确定义 Retry 与 Timeout，并区分永久错误。
-- 外部写入前持久化幂等与副作用事实。
-- 注册到能力所属 Queue，并测试 Registry。
-- 按适用范围覆盖 Cancellation、Replay Compatibility、Restart Recovery、Lease Reacquisition 与 Stale Fencing。
-
-## 新增 Work 能力或执行策略
-
-扩展 Requirement 的明确 capability / spec 校验、StrategyRegistry 的版本化 executor 和 admission 冻结合同，在统一 AgentLifecycleWorkflow 内执行。固定流程不建立新的委托实体；后台 Run 不生成聊天 Message、不复用来源聊天预算。完成策略使用持久证据，产生文字不能代替验收。
-
-Main 工具复用 WorkCommandService 并绑定可信 Account / source Message；Work / Subagent 不继承 Main 管理权限。分支只读工具与资源 manifest 由父级核准，不允许递归委派或自行扩权。费用和容量仍通过 Account / Work / Run 账本与 PostgreSQL 票据协调。
-
-增加 Workflow 后同步 Registry 和真实 sandbox prepare 测试，避免 Activity 网络依赖出现在间接 import 链。新增错误 code 要贯通 Activity、Lifecycle stable failure mapping、API failure 和 retry contract，不能仅在一个捕获层改错误文字。Model Provider 适配经 Prepared Request v2 和快照边界，不能改写历史请求体。
-
-文档同步顺序：当前[Work 架构](../architecture/work.md) → API / 配置 / Temporal → 操作 / 测试。只原位维护当前契约和限制，不新增阶段报告；未执行的真实验收不能写为通过。
-
-## 业务主干命名
-
-| 名称 | 含义 |
-| --- | --- |
-| ChatCommandService | Chat 命令门面，与 WorkCommandService 区分。 |
-| database | Chat 服务和用例依赖的数据库入口，可为 DSN、连接池或借用的 UoW；环境配置中的 DATABASE_URL 名称不变。 |
-| ProcessWorkSchedules | 同步并评估 Work 调度，提交后再调用 DispatchDueWork；两个事务各自提交。 |
-| to_json_value | 将 Work 投影中的 UUID、datetime、bytes 和容器递归转换为 JSON 可用值。 |
-| create_artifact_chat_sender | 构造显式 Artifact 动作使用的 Chat 发送用例；保留 observe、file-p0-v1、1024 保留 token 等原默认值。 |
-
-仓储统一使用 WorkRepository，不再为同一实现引入 WorkRows 别名。上述名称直接用于实现与调用方，不保留旧名转发。
+- 顶层策略沿 [StrategyRegistry](../../src/run_domain/strategy.py)、[Work 准入](../../src/application/work/admit_work_run.py)和 [Lifecycle](../../src/orchestration/agent_lifecycle_workflow.py)变化。验证需求输入、策略冻结、终态与 Work 完成证据。
+- 独立应用命令拥有 UoW 和有限事务重试，事务内入口借用调用方 UoW。Repository 写指定表。提交前协调状态、事件和 Outbox，提交后才执行外部 RPC。[持久化参考](../reference/persistence.md)
+- Workflow 只编排。明确 Activity 队列、超时、重试与永久失败码，体现在当前配置、调用方及 API。保护旧 History 的名称、输入和序列，执行[注册与回放检查](testing.md#执行注册与回放)。
+- 测试按能力入口选择现有行为断言。完成后依[文档影响矩阵](../README.md#变更影响矩阵)核查受影响页面和图。

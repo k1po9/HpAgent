@@ -35,9 +35,9 @@ python scripts/operations/create-registration-invite.py --profile standard --inv
 
 账号 `prompt_visibility` 控制模型输入查询：`none` 的 Run 列表只给最小元数据，单个 Snapshot 查询返回 403；`summary` 返回模型、端点、时间、消息和工具数量等摘要；`full_safe` 还返回已保存的 Provider 请求体。查询只限当前认证账号自己的 Run/Snapshot。`full_safe` 是请求体投影，并非额外的 Secret 脱敏步骤；不要把 API Key、认证头或其他 Secret 写入 Prompt 或模型输入。端点见 [HTTP API 参考](../reference/api.md)。
 
-## Beta 套餐与受控维护
+## 受控的身份预置
 
-A/B/C仅为套餐名，额度分别5000/50000/100000，模型tier都为standard。D额度300000与模型权限单独确认，不通过普通邀请码授予管理员。首位维护者bootstrap路径新建账号会设owner/full_safe且额度NULL，不创建登录密码；不得用其替代普通注册。历史邀请与既有账户不会自动追溯变更，部署前人工核实。更高Prompt可见性需明确授权；默认none。
+首位维护者可用[身份预置](../../scripts/operations/bootstrap-identity.py)处理已核实的身份绑定。新建身份的 owner entitlement 只涉及模型访问。此入口不创建 Web 密码，普通用户走注册与 QQ challenge。操作约束见[运行手册](runbook.md#管理员身份预置与恢复)。
 
 ## 当前管理边界
 

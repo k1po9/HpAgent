@@ -1,5 +1,5 @@
 # Beta only: resource budgets are intentionally required, not guessed.
-# See docs/operations/first-release-configuration.md.
+# See docs/operations/deployment.md#启动前检查
 services:
   app-postgres:
     cpus: ${BETA_APP_POSTGRES_CPUS:?请填写app-postgres CPU预算}

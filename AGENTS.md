@@ -9,7 +9,7 @@ HpAgent 是 Web / QQ 共用的 AI 助手平台：Main 面向交互，Work 保存
 - 委托、调度、完成、预算：[Work](docs/architecture/work.md)。
 - 文件、权限、版本、保存、GC：[Workspace](docs/architecture/workspace.md)。
 - 前端：先读 [web/AGENTS.md](web/AGENTS.md)，再按需读 [Web 契约](docs/architecture/web-ui.md)。
-- 模型/工具/记忆：[能力边界](docs/architecture/capabilities.md)；配置与 API 从 [文档导航](docs/README.md)定位。
+- 模型/工具/记忆：[能力](docs/architecture/capabilities.md)、[工具](docs/architecture/tools.md)、[记忆](docs/architecture/memory.md)。数据库写入查[持久化](docs/reference/persistence.md)，配置与 API 从[文档导航](docs/README.md)定位。
 - 环境和验证：[开发环境](docs/development/setup.md)、[测试指南](docs/development/testing.md)、[脚本入口](scripts/README.md)。
 
 ## 修改时保持的边界
@@ -43,6 +43,16 @@ PG fixture 可能清表；浏览器会迁移并写账户/文件；Temporal 有 S
 
 真实 Provider、QQ、发布 smoke、benchmark 有外部请求或部署副作用，按任务授权范围执行。不要为文档或局部修复重启现有部署。结果区分静态、单元、隔离集成、浏览器与真实链路；未执行不能写成通过。
 
-## 文档维护
+## 文档同步
 
-仅维护当前事实、约束、操作和已知限制；修改契约时同步对应文档。优先修改现有页面，不新增阶段报告、交接记录、历史索引或重复方案。设计目录只存明确尚需讨论的输入，不能覆盖已实现事实。运行输出放忽略目录或仓库外，不提交日志、截图、trace、历史验收及 benchmark 结果。迁移链与测试回放 fixture 属于可执行输入，必须保留。
+1. 查看本次 Git diff 和相关新增文件，确认改动涉及的系统、调用链、事务、配置读者与公有行为。
+2. 按[变更影响矩阵](docs/README.md#变更影响矩阵)阅读必查文档，并根据实际调用者和消费者检查关联页。必查是核对影响，只有事实变更才更新。
+3. 从源码、注册点、配置和测试核实现行行为。区分注册、运行时可用与产品入口实际启用。
+4. 检查 L1 总图、L2 子系统图、L3 时序。只在图的责任页修改受影响的流程。
+5. 先更新定义该事实的责任页，其它页面用链接引用同一事实。
+6. 同步受影响的配置、开发、测试、运维与导航。
+7. 搜索旧路径、旧术语、失效的相对链接与锚点，并核对相互矛盾的描述。
+8. 从仓库根执行文档检查。图有改动时验证 Mermaid 语法与渲染，按风险选择相应测试。
+9. 最终回复列出已更新文档、检查后无需更新的文档和原因、尚未确认项、图表变化、检查及真实结果。
+
+仓库只记录现行事实、约束、操作和真正待决的设计。阶段总结、旧验收、日志、截图、trace 和 benchmark 结果放在仓库外或忽略目录。保护许可、运行时 Skill、迁移链与可执行回放夹具。

@@ -1,5 +1,10 @@
 # 配置参考
 
+修改配置时先定位读取方。Worker 从 [AppConfig](../../src/orchestration/config.py)装载 YAML，再应用支持的环境变量覆盖。[WebApiSettings](../../src/web_api/config.py)读取 API 自己的环境，各自验证必需值。共享文件开关由[file_capability_config](../../src/workspace/file_capability_config.py)处理。Compose 插值与容器内应用读取属于两步。
+
+- 跨进程的运行方式见[部署启动前检查](../operations/deployment.md#启动前检查)。
+- 工具架构、长期记忆和模型实际用途分别见[工具](../architecture/tools.md)、[记忆](../architecture/memory.md)与[模型分工](model-routing.md)。
+
 ## Agent 工具分配
 
 `config/config.yaml` 的 `agent.default_timezone` 指定 Agent 时间上下文的默认 IANA 时区，默认
@@ -23,7 +28,7 @@ Research 的冻结提示词保持原值，时钟作为独立 system 消息发送
 
 配置减少权限后，新的工具使用按当前分配检查；已提交的工具回执不会重新执行，已登记的复杂能力实例按原不可变契约恢复，不因配置变化重新发送模型请求。修改提示词时对照组用途和角色列表；真正发给模型的本轮工具清单还受服务和检索限制，不能把允许列表理解成始终可用。
 
-首次上线的取值决定集中在[配置确认表](../operations/first-release-configuration.md)，Compose 可插值的全部变量集中在[.env.example](../../.env.example)。本页维护各配置入口的语义。
+上线前的取值检查归[部署指南](../operations/deployment.md#启动前检查)，Compose 可插值的全部变量集中在[.env.example](../../.env.example)。本页维护各配置入口的语义。
 
 Worker 的已支持环境覆盖在 `config/config.yaml` 之后应用；并非任意环境变量都会覆盖同名 YAML。
 主 Worker 入口读取项目 `.env`，已有进程环境优先；API 和 Document Worker 直接读取进程环境。
@@ -99,8 +104,7 @@ scope 与 Operation，不重算候选或重做已提交阶段；响应未知时�
 
 未来发布前须保证所有执行端已支持新描述，避免混用不识别它的旧 Worker；回退旧二进制
 不能剥除策略或降级持久事实，应先停止新写入并处理/保留新版本执行。此约束不触发自动部署。
-本批保持现有 Workflow 输入 schema、队列、ID 与命令图；HTML 大小策略、全部记忆/工具检索
-策略和跨模型调用的路由固定仍不属于本批 admission 冻结范围。
+Workflow 输入 schema、队列、ID 与命令图保持兼容。HTML 大小、记忆与工具检索配置仍由各自的运行入口读取。不同模型请求的路由分别冻结。
 
 ### 配置来源、缺省与兼容
 
@@ -334,7 +338,7 @@ Provider serializer 标识为 `hpagent-provider-request-v2`，OpenAI tool calls 
 `hindsight.recall_enabled` 默认 `false`；`HINDSIGHT_RECALL_ENABLED=true/false`
 可覆盖它，其他值拒绝启动。关闭 Recall 不停发可靠异步 Retain，也不关闭治理 API。
 Compose 显式传入该环境变量，默认仍为 false；改环境后须重建对应应用容器。
-本期目标锁定 1.1.0。先按[部署步骤](../operations/deployment.md#记忆核心空库启用)
+仓库 Compose 使用 Hindsight 1.1.0。先按[部署步骤](../operations/deployment.md#记忆核心空库启用)
 核验空目标、停旧发送者和在途请求，再显式开放。配置开关不代替切换验收，也不迁移、删除或授权旧数据。
 
 
@@ -449,6 +453,6 @@ Web/计算 Worker 可保持空。当前仅支持一个拥有 QQ 连接和投递�
 | `group_context_token_budget` | 4000 | 完整群背景的估算 Token 上限 |
 | `group_context_message_tokens` | 512 | QQ Redis 写入与选择共用的单条前缀估算 Token 上限（含 ` ...`）；不限制 PG/Web 原文 |
 
-旧 `group_context_density_threshold` 已移除；配置中残留该字段会按未知字段拒绝，升级时删除。仅初次 Ingress 冻结使用当前参数，Durable Retry 不按新参数重选 Redis。群背景 status、候选/选中条数、Token 和降级原因保留在 origin 快照及后端选择日志，不作为 LLM 输入。语义和已知限制见[群聊上下文契约](../architecture/capabilities.md#qq-群聊短期上下文)。
+GroupContext 拒绝未知配置字段。仅初次 Ingress 冻结使用当前参数，Durable Retry 不按新参数重选 Redis。群背景 status、候选/选中条数、Token 和降级原因保留在 origin 快照及后端选择日志，不作为 LLM 输入。语义和已知限制见[群聊上下文契约](../architecture/web-ui.md#qq-群聊短期上下文)。
 
 `config/models.yaml` 每个模型条目的 `input_token_limit` 可设置规范化请求的估算输入上限，默认 240000。该限制包含工具 schema 与 OpenAI/Anthropic 工具调用参数；超限在请求快照和预算预留前拒绝，不能通过 fallback 绕过。每个 Provider 的真实容量及输出预留应由运维配置匹配，此处不自动探测模型窗口。

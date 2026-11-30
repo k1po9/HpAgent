@@ -1,5 +1,7 @@
 # 脚本入口
 
+文档和代码入口见[文档导航](../docs/README.md)。部署、日常日志排障和恢复分别见[部署](../docs/operations/deployment.md)、[运行手册](../docs/operations/runbook.md)和[备份恢复](../docs/operations/backup-restore.md)。
+
 从仓库根目录按下表执行；Shell 入口自行定位仓库，不依赖调用者 cwd。Python 工具使用已安装 `requirements-dev.txt` 的解释器；有源码导入的实验/专项验收加 `PYTHONPATH=src`。先读 `--help`。除内部工具外，参数错误返回非零；执行失败不得视为验收通过。日志、身份、模型、网络和备份输出可能含敏感内容，保存到受限位置。
 
 ## 常用入口与副作用
@@ -95,7 +97,7 @@ PG16/扩展版本、完整索引表达式和参数、有效性、Bank 开关及�
 
 `PYTHONPATH=src python scripts/experiments/web_retrieval_compare.py --execute --output /absolute/new/result-dir`
 
-对照 legacy/DeepSeek Search 和固定官方 URL 的 Local/DeepSeek Fetch，不访问业务库或模型，不启动服务。`--searxng-url` 指定搜索入口，默认 `http://127.0.0.1:8085`；结果写仓库外新目录。模块设计见[Web Retriever v1](../docs/architecture/capabilities.md#web-retriever-v1-设计总结)。
+对照 legacy/DeepSeek Search 和固定官方 URL 的 Local/DeepSeek Fetch，不访问业务库或模型，不启动服务。`--searxng-url` 指定搜索入口，默认 `http://127.0.0.1:8085`；结果写仓库外新目录。模块设计见[Web Retriever v1](../docs/architecture/capabilities.md#专业实现)。
 
 **会产生检索费用**：每轮最多 9 次 DeepSeek 尝试，无自动重试；仅使用既有 `DEEPSEEK_API_SEARCH_FETCH`。脚本内 `LEDGER` 指定的累计账本必须已存在且有效，每次尝试发送前加锁落盘，失败/未知也永久占额，累计上限 1,000；不得删除、重置或替换历史来恢复名额。401/402/403 停止后续 DeepSeek 请求。实验账本不替代产品 Run/Work 预算；脚本完成不代表 Research 报告通过。
 
@@ -162,7 +164,7 @@ trace 导出。`summarize --results /absolute/results.jsonl --output /absolute/m
 
 PGroonga 治理恢复的合成辅助入口是
 `test/fixtures/hindsight-pgroonga/recovery_app.py --help`、`recovery_db.py` 与
-`recovery.compose.yaml`，实际资源和验证参数见[测试指南](../docs/development/testing.md#hindsight-版本与隔离契约)。
+`recovery.compose.yaml`，实际资源和验证参数见[测试指南](../docs/development/testing.md#工具记忆与渠道选测)。
 这些辅助程序只接受显式隔离数据库/服务，不是业务迁移或切换工具；原始备份必须在仓库外受限位置。
 有切换后写入时，用已停止发送者的当前应用/记忆完整快照恢复，不丢弃纠错、删除和撤权增量。
 

@@ -1,4 +1,6 @@
-# 功能操作与人工校验
+# 使用 Web 工作台
+
+任务、空间和对话的交互约束见[交互架构](../architecture/web-ui.md)。真实浏览器验收见[测试指南](../development/testing.md#真实浏览器全链路)。
 
 前端只有 AI、空间、任务三个一级入口。登录位于业务 Shell 之前；账户与 QQ 绑定从头像打开。Run、文件、Task 和 HTML Artifact 在当前页面的 Inspector 中查看；面板内部返回可回到父对象。切页保留对话草稿，退出和账户切换清空账户内状态。交互契约见[Web 前端](../architecture/web-ui.md)，验证范围见[测试指南](../development/testing.md)。
 
