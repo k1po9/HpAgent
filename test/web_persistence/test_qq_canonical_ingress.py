@@ -7,6 +7,7 @@ import pytest
 from support.qq_messages import qq_message
 
 from agent_activities.store import AgentDataStore
+from application.chat.service import ChatCommandService
 from application.context_assembly import ContextAssemblyService
 from application.context_builder import HarnessContextBuilder
 from application.conversation import ConversationService, UnboundIdentity
@@ -17,8 +18,7 @@ from application.ingress import (
     MessageIngressService,
 )
 from application.memory_retention import MemoryRetentionService
-from conversation_domain.commands import CommandService
-from conversation_domain.surface_commands import SurfaceConversationCommands
+from application.surfaces.conversation import SurfaceConversationCommands
 from memory.hindsight_client import RetainReceipt
 from run_domain.input import RunInputLoader
 from web_domain.errors import ConversationBusy, IdempotencyConflict
@@ -35,7 +35,7 @@ def bind(db, account_id, sender="123", channel="onebot11"):
 
 
 def service(url):
-    return ConversationService(SurfaceConversationCommands(CommandService(url)))
+    return ConversationService(SurfaceConversationCommands(ChatCommandService(url)))
 
 
 async def test_redelivery_uses_stable_provider_id_and_one_atomic_run(db, account_id, worker_database_url):
@@ -90,7 +90,7 @@ async def test_account_room_bot_thread_mapping_and_shared_session_rule(db, accou
     assert len({r["conversation_id"] for r in results}) == 5
     assert all(r["session_id"] is None for r in results)
     cid = UUID(results[0]["conversation_id"])
-    commands = CommandService(worker_database_url)
+    commands = ChatCommandService(worker_database_url)
     with pytest.raises(ConversationBusy):
         commands.send_message(account_id, cid, str(uuid4()), "Web shares this explicit Conversation")
     await adapter.accept(qq_message("cancel", "/cancel"), "onebot11")
@@ -139,7 +139,7 @@ async def test_unbound_and_revoked_identity_cannot_create_or_replay(db, account_
 
 async def test_pg_failure_rolls_back_binding_origin_message_run_outbox(db, account_id, worker_database_url, monkeypatch):
     bind(db, account_id)
-    commands = CommandService(worker_database_url)
+    commands = ChatCommandService(worker_database_url)
     adapter = ConversationService(SurfaceConversationCommands(commands))
     def fail(*args, **kwargs):
         raise RuntimeError("write failed")
@@ -176,9 +176,16 @@ async def test_group_snapshot_context_and_memory_come_from_committed_pg(db, acco
     bind(db, account_id)
     class GroupCache:
         def __init__(self): self.items = []
-        async def append(self, **kwargs):
-            self.items.append({"msg_id": kwargs["msg_id"], "sender_id": kwargs["sender_id"], "content": kwargs["content"]})
-        async def get_window_json(self, key): return list(self.items)
+        async def append(self, key, **kwargs):
+            from datetime import UTC, datetime
+
+            from memory.group_context import AppendResult
+            self.items.append({**kwargs, "sequence": len(self.items) + 1,
+                               "event_time": datetime.now(UTC).isoformat()})
+            return AppendResult('appended', len(self.items))
+        async def get_candidates(self, key):
+            from memory.group_context import CandidateResult
+            return CandidateResult('ok', tuple(self.items))
     cache = GroupCache()
     ingress = MessageIngressService(group_context=cache, conversation_service=service(worker_database_url))
     await ingress.handle(qq_message("ambient", "group fact", scope="group", trigger=False))
@@ -189,7 +196,9 @@ async def test_group_snapshot_context_and_memory_come_from_committed_pg(db, acco
     context = ContextAssemblyService(worker_database_url, HarnessContextBuilder())
     base = context.load_base(account_id, run_id)
     assert base.interaction_profile == "qq_group"
-    assert "group fact" in base.origin["group_context"] and "qq:" in base.origin["group_context"]
+    assert base.origin["group_context"]['selected_count'] == 1
+    assert base.origin["group_context"]['selected'][0]['content'] == 'group fact'
+    assert base.origin["group_context"]['selected'][0]['event_id'].startswith('qq:')
     assert "group fact" in str(context.compose(base, ()))
     assert RunInputLoader(AgentDataStore(worker_database_url)).load(str(run_id)).context.surface == "onebot11"
     class Memory:
@@ -198,7 +207,7 @@ async def test_group_snapshot_context_and_memory_come_from_committed_pg(db, acco
     memory = Memory()
     await ContextAssemblyService(worker_database_url, HarnessContextBuilder(), memory).recall_long_term(base, "query")
     assert memory.recall_args["group_id"] == base.origin["context_key"]
-    commands = CommandService(worker_database_url)
+    commands = ChatCommandService(worker_database_url)
     commands.start_run(account_id, run_id)
     commands.complete_run(account_id, run_id, "persisted reply")
     from web_domain.outbox import OutboxService

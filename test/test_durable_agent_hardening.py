@@ -35,7 +35,6 @@ from agent_workflows.ids import root_execution_id
 from agent_workflows.lifecycle_contracts import SegmentInput
 from conversation_domain.execution_bindings import ChatExecutionBindings
 from run_domain.execution import LeaseConflict, StaleFencingToken, TranscriptVersionConflict
-from sandbox.tools.adapters.mcp import CachedTool, MCPToolManager, _build_langchain_tool
 from web_domain.failures import is_failure_retryable
 
 
@@ -275,9 +274,11 @@ async def test_read_only_tool_failure_is_a_completed_failure_observation():
     assert result.display_summary == "Tool write_tool failed: mock read error"
     assert store.completion is not None
     event = store.completion["event_payload"]
-    assert event["message"]["content"] == (
-        '{"success": false, "error": "mock read error"}'
-    )
+    import json
+    observation = json.loads(event["message"]["content"])
+    assert observation["success"] is False
+    assert observation["error"] == "mock read error"
+    assert observation["result_processing"]["raw_available"] is True
     assert event["raw_result"]["error"] == "mock read error"
     assert store.completion["result_payload"]["tool_success"] is False
 
@@ -674,53 +675,6 @@ async def test_declared_provider_idempotency_argument_receives_operation_id():
 
 
 @pytest.mark.asyncio
-async def test_mcp_durable_metadata_is_explicit_and_undeclared_tools_fail_closed(tmp_path):
-    config = tmp_path / "servers.yaml"
-    config.write_text(
-        """
-servers:
-  provider:
-    url: https://example.invalid/mcp
-    tools:
-      create_record:
-        side_effect_class: idempotent_write
-        idempotency_key_argument: request_id
-""",
-        encoding="utf-8",
-    )
-    await MCPToolManager(str(config)).load_config()
-
-    declared = _build_langchain_tool(
-        CachedTool("create_record", "create", {}, "provider"),
-        object(),
-    )
-    undeclared = _build_langchain_tool(
-        CachedTool("delete_record", "delete", {}, "provider"),
-        object(),
-    )
-    assert declared.metadata["side_effect_class"] == "idempotent_write"
-    assert declared.metadata["idempotency_key_argument"] == "request_id"
-    assert undeclared.metadata["side_effect_class"] == "unknown"
-
-
-@pytest.mark.asyncio
-async def test_mcp_rejects_invalid_durable_metadata(tmp_path):
-    config = tmp_path / "servers.yaml"
-    config.write_text(
-        """
-servers:
-  provider:
-    tools:
-      create_record:
-        side_effect_class: guessed_write
-""",
-        encoding="utf-8",
-    )
-    with pytest.raises(ValueError, match="invalid side_effect_class"):
-        await MCPToolManager(str(config)).load_config()
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "tool_names,classification,allowed",
     [([], "read_only", False), (["write_tool"], "read_only", True),
@@ -804,14 +758,21 @@ async def test_trusted_web_tool_is_denied_to_branch_even_if_listed(monkeypatch):
     assert error.value.type == 'delegation_scope_denied'
 
 
-@pytest.mark.parametrize('tool_name,group', [('web_search', 'web'), ('result__save', 'results')])
-async def test_disabled_root_tool_is_denied_before_external_action(monkeypatch, tool_name, group):
+@pytest.mark.parametrize('tool_name,global_switch', [
+    ('web_search', True), ('web_search', False), ('result__save', True),
+    ('result__save', False), ('read_file', True),
+])
+async def test_disabled_root_tool_is_denied_before_external_action(monkeypatch, tool_name, global_switch):
     from application.tool_policy import ToolPolicy, tool_policy
 
     configured = tool_policy().model_dump()
-    configured['roles']['main']['groups'] = tuple(
-        name for name in configured['roles']['main']['groups'] if name != group
-    )
+    if global_switch:
+        configured['tools'][tool_name]['enabled'] = False
+    else:
+        group = configured['tools'][tool_name]['group']
+        configured['roles']['main']['groups'] = tuple(
+            name for name in configured['roles']['main']['groups'] if name != group
+        )
     policy = ToolPolicy.model_validate(configured)
     monkeypatch.setattr('agent_activities.runtime.tool_policy', lambda: policy)
     item = request()
@@ -823,3 +784,358 @@ async def test_disabled_root_tool_is_denied_before_external_action(monkeypatch, 
         await runtime.tool_execution(item)
     assert error.value.type == 'tool_policy_denied'
     assert native.calls == 0 and store.completion is None
+
+
+@pytest.mark.parametrize('failure_kind', ['configuration', 'permission', 'program', 'failed_result', 'cancelled'])
+async def test_tool_selection_failure_blocks_model_dispatch(tmp_path, failure_kind):
+    from agent_workflows.contracts import ModelDecisionInput
+    from sandbox.sandbox_manager import SandboxManager
+    from sandbox.tools.routing.models import SemanticRetrievalResult, ToolRetrievalError
+
+    class BrokenRetriever:
+        async def retrieve(self, *args, **kwargs):
+            if failure_kind == 'cancelled':
+                raise asyncio.CancelledError
+            if failure_kind == 'failed_result':
+                return SemanticRetrievalResult(status='failed', error=ToolRetrievalError('query', 'profile_mismatch'))
+            if failure_kind == 'configuration':
+                raise ValueError('invalid configuration')
+            if failure_kind == 'permission':
+                raise PermissionError('denied')
+            raise TypeError('invalid retrieval response')
+
+    class ModelStore(Store):
+        def begin_operation(self, *args):
+            return None
+
+    class Brain:
+        calls = 0
+        async def generate_chat_decision(self, **kwargs):
+            self.calls += 1
+            raise AssertionError('model dispatched after failed tool retrieval')
+
+    original = request()
+    item = ModelDecisionInput(**{key: value for key, value in vars(original).items()
+                                if key != 'tool_call'})
+    item = replace(item, objective='select tools for this request')
+    manager = SandboxManager(nsjail_enabled=False, retriever=BrokenRetriever())
+    native = ActionRuntime(sandbox_manager=manager)
+    bindings = ChatExecutionBindings()
+    manager.create_execution_sandbox(bindings.resource_key(item), str(tmp_path))
+    store = ModelStore(ToolOperationState('started', None))
+    brain = Brain()
+    durable = DurableAgentActivities(context_bindings=bindings, store=store, loader=None,
+        brain=brain, actions=native, event_factory=EventFactory(),
+        resource_prep=ResourcePrep(), lifecycle=None)
+    try:
+        if failure_kind == 'cancelled':
+            with pytest.raises(asyncio.CancelledError):
+                await durable.model_decision(item)
+            assert brain.calls == 0 and store.failed == []
+            return
+        with pytest.raises(ApplicationError) as caught:
+            await durable.model_decision(item)
+        assert caught.value.type.startswith('tool_retrieval_'), repr(caught.value.__cause__)
+        assert brain.calls == 0
+        assert store.failed == [caught.value.type]
+        assert store.completion is None
+    finally:
+        manager.close()
+
+
+@pytest.mark.parametrize('source,execution_role', [('chat', 'root'), ('work', 'root'), ('work', 'subagent')])
+@pytest.mark.parametrize('selection_status', ['degraded', 'no_eligible_tools'])
+@pytest.mark.parametrize('disabled', [False, True])
+async def test_manifest_preserves_main_delegation_boundaries_and_audit(tmp_path, monkeypatch, caplog, source, execution_role, selection_status, disabled):
+    import json
+    import logging
+
+    from agent_activities.composition import compose_capabilities
+    from agent_workflows.contracts import ModelDecisionInput
+    from application.tool_policy import ToolPolicy, tool_policy
+    from brain.contracts import BrainDecision
+    from sandbox.sandbox_manager import SandboxManager
+
+    install_execution_uow(monkeypatch, role=execution_role, tool_names=('fs_read', 'fs_write'))
+    if source == 'chat':
+        from persistence.uow import UnitOfWork
+
+        class MainUow(UnitOfWork):
+            def execute(self, sql, params):
+                result = super().execute(sql, params)
+                if 'SELECT input_snapshot FROM runs' in sql:
+                    return SimpleNamespace(fetchone=lambda: {'input_snapshot': {'main_protocol': 'tool_first_v1'}})
+                return result
+        monkeypatch.setattr('persistence.uow.UnitOfWork', MainUow)
+
+    class Down:
+        async def retrieve(self, *args, **kwargs):
+            raise TimeoutError('dependency unavailable')
+
+    class ModelStore(Store):
+        def begin_operation(self, *args):
+            return None
+
+    class Brain:
+        manifest = None
+        availability = None
+        async def generate_chat_decision(self, *, messages, tools):
+            self.manifest = [tool.get('function', tool)['name'] for tool in tools or []]
+            availability = next(m['content'] for m in messages if '"delegatable_tools"' in m['content'])
+            self.availability = json.loads(availability[availability.index('{'):])
+            return BrainDecision('', [], 'stop', {})
+
+    original = request()
+    item = ModelDecisionInput(**{key: value for key, value in vars(original).items() if key != 'tool_call'})
+    item = replace(item, source=RunSource(source, str(uuid4())), objective='read the workspace')
+    bindings = ChatExecutionBindings()
+    manager = SandboxManager(nsjail_enabled=False, retriever=Down(),
+                             native_tools_enabled=selection_status != 'no_eligible_tools')
+    manager.create_execution_sandbox(bindings.resource_key(item), str(tmp_path), session_context={
+        'source_kind': source, 'execution_role': execution_role,
+        'parent_tool_names': ['fs_read', 'fs_write'],
+    })
+    actions = ActionRuntime(sandbox_manager=manager, tool_rag_top_k=2)
+    brain = Brain()
+    capabilities = compose_capabilities(None, services=frozenset({'research', 'html', 'text'}))
+    if disabled:
+        configured = tool_policy().model_dump()
+        for name in ('web_search', 'result__save', 'capability__research__v1', 'delegate_work'):
+            configured['tools'][name]['enabled'] = False
+        if source == 'chat':
+            configured['tools']['respond_directly']['enabled'] = False
+        policy = ToolPolicy.model_validate(configured)
+        capabilities.tool_policy = policy
+        monkeypatch.setattr('agent_activities.runtime.tool_policy', lambda: policy)
+    durable = DurableAgentActivities(context_bindings=bindings, store=ModelStore(ToolOperationState('started', None)),
+        loader=None, brain=brain, actions=actions, event_factory=EventFactory(), resource_prep=ResourcePrep(), lifecycle=None,
+        capabilities=capabilities, web_tools=object())
+    caplog.set_level(logging.INFO)
+    try:
+        if disabled and source == 'chat':
+            with pytest.raises(ApplicationError) as error:
+                await durable.model_decision(item)
+            assert error.value.type == 'tool_policy_denied'
+            assert brain.manifest is None
+            return
+        await durable.model_decision(item)
+        audit = next(r for r in caplog.records if getattr(r, 'event', '') == 'tool_manifest_selected')
+        assert audit.status == selection_status
+        assert audit.ordinary_candidate_count <= 2
+        assert audit.manifest_tool_count == len(brain.manifest)
+        if execution_role == 'subagent':
+            assert brain.manifest == (['fs_read'] if selection_status == 'degraded' else [])
+            assert brain.availability['delegatable_tools'] == []
+        else:
+            assert audit.manifest_tool_count > audit.ordinary_candidate_count
+            assert ('web_search' in brain.manifest) is not disabled
+            assert ('result__save' in brain.manifest) is not disabled
+            assert ('capability__research__v1' in brain.manifest) is not disabled
+            if source == 'chat':
+                assert 'respond_directly' in brain.manifest
+                assert 'delegate_work' not in brain.manifest
+            else:
+                assert ('delegate_work' in brain.manifest) is not disabled
+                assert 'respond_directly' not in brain.manifest
+                assert 'fs_write' not in brain.availability['delegatable_tools']
+        if selection_status == 'degraded':
+            assert audit.reasons[0]['code'] == 'tool_retrieval_dependency_unavailable'
+        else:
+            assert audit.reasons == []
+    finally:
+        manager.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('mode', ['success', 'publish_failure', 'budget_denied', 'invalid_id', 'no_publisher', 'no_budget'])
+async def test_large_result_publication_keeps_known_outcome_and_replays(tmp_path, mode, caplog):
+    import json
+    import logging
+
+    caplog.set_level(logging.INFO)
+
+    from resources.run_budget import RunBudgetExhausted
+    from storage.tenant_file_store import TenantFileStore
+
+    item = request()
+    raw = {'success': True, 'output': {'body': '中' * 200000,
+           'command_receipt': {'command_id': 'committed-command'}, 'file_id': str(uuid4())}}
+    stored_files = TenantFileStore(tmp_path, max_bytes=4 * 1024 * 1024)
+    calls, budget_calls = [], []
+    file_id = uuid4()
+
+    class Publisher:
+        store = stored_files
+        def publish(self, scope, operation, name, content_type, **kwargs):
+            calls.append(operation)
+            if mode == 'publish_failure':
+                raise OSError('unavailable')
+            data = (scope.outputs_root / name).read_bytes()
+            staged = stored_files.stage(file_id, [data], declared_size=len(data))
+            published = stored_files.publish(uuid4(), file_id, staged)
+            with stored_files.open(published.storage_key) as stream:
+                assert json.load(stream) == raw
+            return SimpleNamespace(file_id='invalid' if mode == 'invalid_id' else file_id)
+
+    class Budget:
+        def reserve(self, run, operation, amounts, **kwargs):
+            budget_calls.append(('reserve', operation, amounts))
+            if mode == 'budget_denied' and 'output_file_bytes' in amounts:
+                raise RunBudgetExhausted('rejected')
+        def settle(self, run, operation, amounts, source):
+            budget_calls.append(('settle', operation, amounts))
+        def release(self, run, operation):
+            budget_calls.append(('release', operation))
+
+    class LargeActions(Actions):
+        async def execute_request(self, action, **kwargs):
+            self.calls += 1
+            return ActionResult.from_runtime_result(action, raw)
+
+    store = Store(ToolOperationState('started', None))
+    actions = LargeActions('non_idempotent_write')
+    activity = activities(store, actions,
+        output_publisher=None if mode == 'no_publisher' else Publisher(),
+        run_budget=None if mode == 'no_budget' else Budget())
+    first = await activity.tool_execution(item)
+    event = store.completion['event_payload']
+    observation = json.loads(event['message']['content'])
+    processing = observation['result_processing']
+    assert first.tool_success is True
+    assert processing['raw_available'] is (mode == 'success')
+    assert ('raw_file_id' in processing) is (mode == 'success')
+    completed_log = next(r for r in caplog.records if getattr(r, 'event', '') == 'tool_execution_completed')
+    expected_ids = {raw['output']['file_id']} | ({str(file_id)} if mode == 'success' else set())
+    assert set(completed_log.file_ids) == expected_ids
+    assert completed_log.raw_available is (mode == 'success')
+    assert len(json.dumps(event['raw_result']).encode()) <= 1048576
+    assert observation['references']['command_receipt']['command_id'] == 'committed-command'
+    assert observation['references']['file_id'] == raw['output']['file_id']
+    assert not store.uncertain and not store.failed
+    assert len(calls) == (0 if mode in {'budget_denied', 'no_publisher', 'no_budget'} else 1)
+    if mode == 'success':
+        amounts = {'bytes_written': len(json.dumps(raw).encode()),
+                   'output_file_bytes': len(json.dumps(raw).encode())}
+        assert ('reserve', calls[0], amounts) in budget_calls
+        assert ('settle', calls[0], amounts) in budget_calls
+    store.state = ToolOperationState('completed', store.completion['result_payload'])
+    second = await activity.tool_execution(item)
+    assert second == first and actions.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_invalid_result_after_known_write_completes_failure_observation_without_retry():
+    import json
+
+    class CyclicActions(Actions):
+        async def execute_request(self, action, **kwargs):
+            self.calls += 1
+            output = []
+            output.append(output)
+            return ActionResult.from_runtime_result(action, {'success': True, 'output': output})
+
+    store = Store(ToolOperationState('started', None))
+    action = CyclicActions('non_idempotent_write')
+    result = await activities(store, action).tool_execution(request())
+    assert result.tool_success is True and action.calls == 1
+    assert not store.uncertain
+    observation = json.loads(store.completion['event_payload']['message']['content'])
+    assert observation['result_processing']['raw_available'] is False
+    assert observation['result_processing']['processing_error']
+
+
+@pytest.mark.asyncio
+async def test_large_branch_result_cannot_acquire_output_publication(monkeypatch):
+    import json
+
+    install_execution_uow(monkeypatch, role='subagent', tool_names=('write_tool',))
+    class BranchActions(Actions):
+        async def execute_request(self, action, **kwargs):
+            return ActionResult.from_runtime_result(action, {'success': True, 'output': 'x' * 1048576})
+    publish_calls = []
+    class Publisher:
+        store = SimpleNamespace(max_bytes=4 * 1048576)
+        def publish(self, *_args, **_kwargs):
+            publish_calls.append(True)
+            return SimpleNamespace(file_id=uuid4())
+    class Budget:
+        def reserve(self, *_args, **_kwargs):
+            pass
+        def settle(self, *_args, **_kwargs):
+            pass
+    store = Store(ToolOperationState('started', None))
+    await activities(store, BranchActions('read_only'), output_publisher=Publisher(), run_budget=Budget()).tool_execution(request())
+    processing = json.loads(store.completion['event_payload']['message']['content'])['result_processing']
+    assert processing['raw_available'] is False and 'raw_file_id' not in processing
+    assert not publish_calls
+
+
+@pytest.mark.asyncio
+async def test_success_display_summary_keeps_tool_preview_without_processing_metadata():
+    result = await activities(Store(ToolOperationState('started', None)), Actions('read_only')).tool_execution(request())
+    assert result.display_summary == 'ok'
+
+
+@pytest.mark.parametrize('tool_error', [None, 'private tool failure'])
+async def test_tool_completion_log_separates_outcome_and_safe_result_details(caplog, tool_error):
+    import json
+    import logging
+
+    from common.logging import _JsonFormatter
+
+    class ResultActions(Actions):
+        async def execute_request(self, action, **kwargs):
+            return ActionResult(
+                request=action, success=tool_error is None,
+                output={'file_id': '8a6f8763-949f-4e4f-b1c1-6d6936be8915',
+                        'file_ids': ['6ee29531-f9cf-4f72-9923-ee9fa7eb606c', 'private-invalid-reference'],
+                        'outputs': [{'file_id': '53426043-2234-454a-bc8d-8bbea68f1990', 'body': 'private-output-body'}],
+                        'command_receipt': {'message': 'private-command-body'},
+                        'body': 'private-result-body'},
+                error=tool_error,
+                raw={'success': tool_error is None, 'output': 'private-result-body'},
+            )
+
+    caplog.set_level(logging.INFO)
+    item = request()
+    result = await activities(Store(ToolOperationState('started', None)), ResultActions('read_only')).tool_execution(item)
+    records = [json.loads(_JsonFormatter().format(r)) for r in caplog.records]
+    completed = next(r for r in records if r.get('event') == 'tool_execution_completed')
+    assert completed['status'] == 'success'
+    assert completed['tool_success'] is (tool_error is None)
+    assert completed['result_ref'] == result.result_ref
+    assert completed['execution_id'] == item.execution_id
+    assert completed['lease_token'] == 11
+    assert completed['raw_json_bytes'] == len(json.dumps({'success': tool_error is None, 'output': 'private-result-body'}).encode())
+    assert completed['observation_bytes'] > 0
+    assert completed['file_ids'] == ['53426043-2234-454a-bc8d-8bbea68f1990',
+                                      '6ee29531-f9cf-4f72-9923-ee9fa7eb606c',
+                                      '8a6f8763-949f-4e4f-b1c1-6d6936be8915']
+    assert 'private-invalid-reference' not in json.dumps(records)
+    assert 'private-output-body' not in json.dumps(records)
+    assert 'private-command-body' not in json.dumps(records)
+    assert 'private-result-body' not in json.dumps(records)
+    assert 'private tool failure' not in json.dumps(records)
+
+
+async def test_tool_activity_exception_logged_once_without_exception_text(caplog):
+    import json
+    import logging
+
+    from common.logging import _JsonFormatter
+
+    class BrokenActions(Actions):
+        async def execute_request(self, action, **kwargs):
+            raise ValueError('private-body-and-credential')
+
+    caplog.set_level(logging.INFO)
+    item = request()
+    with pytest.raises(ApplicationError):
+        await activities(Store(ToolOperationState('started', None)), BrokenActions('read_only')).tool_execution(item)
+    records = [json.loads(_JsonFormatter().format(r)) for r in caplog.records]
+    failures = [r for r in records if r.get('event') == 'tool_execution_failed']
+    assert len(failures) == 1
+    assert failures[0]['error_type'] == 'ValueError'
+    assert failures[0]['traceback']
+    assert failures[0]['operation_id'] == item.operation_id
+    assert 'private-body-and-credential' not in json.dumps(records)

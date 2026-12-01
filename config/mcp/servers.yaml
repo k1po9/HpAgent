@@ -1,231 +1,28 @@
-# MCP Server 统一配置
-# ============================================================
-# 每个 server 块包含：连接参数 + 工具配置（hint / enrich）。
-# 新增 MCP 服务器只需改这一个文件。
-# ============================================================
-#
-# ── 连接字段 ─────────────────────────────────────────────
-# url              str     MCP 端点 URL（HTTP/SSE 模式）
-# description      str     服务描述
-# headers          dict    自定义 HTTP 头，支持 ${ENV_VAR}
-# request_timeout  float   请求超时秒数（默认 60）
-# session_ttl      float   会话过期秒数（HTTP/SSE，默认 100）
-# truncate_limit   int     工具输出截断字符数（null=不截断）
-# disabled         bool    设为 true 跳过此 server
-# required         bool    所有工具始终加载，不参与 RAG 过滤
-# result_transform str     结果后处理变换 key（如 extract_content）
-# ── stdio 传输专用 ────────────────────────────────────────
-# transport        str     设为 "stdio"
-# command          str     可执行文件路径（如 node / python）
-# args             list    命令行参数
-# env              dict    子进程环境变量（增量覆盖）
-# cwd              str     子进程工作目录（默认自动指向项目根）
-# ── 工具配置 ──────────────────────────────────────────────
-# tools.<name>.hint    群聊进度提示（括号表示悄悄话）
-# tools.<name>.enrich  追加到 LLM 工具描述的用法提示
-# tools.<name>.side_effect_class  Durable retry class: read_only /
-#                                  idempotent_write / non_idempotent_write
-# tools.<name>.idempotency_key_argument  provider 接收 operation ID 的参数名
-#
-# ════════════════════════════════════════════════════════
-
+# MCP 连接与生命周期。工具白名单见 ../tools/mcp.yaml。
 servers:
-
-  # ── tavily 网页搜索 ──────────────────────────────────────
-  tavily-mcp:
-    disabled: true  # Beta：待逐项审核
-    url: "https://mcp.api-inference.modelscope.net/1cf7c250530c4e/mcp"
-    description: "tavily-websearch-mcp-server"
-    required: false
-    tools:
-      tavily-search:
-        side_effect_class: read_only
-        hint: "（爪子敲键盘上网冲浪中 🌊）"
-        enrich: " 用于搜索网页信息。实时性较强的数据（股价、天气、新闻）请优先调用对应专业工具。"
-      tavily-extract:
-        side_effect_class: read_only
-        hint: "（正在阅读网页内容 📖）"
-        enrich: " 用于提取/阅读网页正文内容。"
-
-  # china-stock-mcp:
-  #   description: "china-stock-mcp-server"
-
-  # akshare-one-mcp:
-  #   description: "A股行情数据（历史K线/实时行情/财报/新闻/技术指标）"
-  #   request_timeout: 30
-  #   truncate_limit: 4000
-
-  # ── stock-sdk 股票行情 ───────────────────────────────────
-  stock-sdk:
-    disabled: true  # Beta：待逐项审核
-    transport: "stdio"
-    command: "node"
-    args:
-      - "tools/mcp/stock-sdk-runtime/node_modules/stock-sdk-mcp/dist/index.js"
-    description: "国内外股票：A股/港股/美股/基金/期货/期权 行情数据"
-    request_timeout: 60
-    truncate_limit: 4000
-    # env:
-    #   STOCK_SDK_MCP_TOOLS: "core"
-    tools:
-      get_quotes_by_query:
-        side_effect_class: read_only
-        hint: "（正在查询股票行情 📈）"
-        enrich: " 优先用于按名称、代码或拼音查询A股、港股、美股实时行情。"
-
-      get_a_share_quotes:
-        side_effect_class: read_only
-        hint: "（正在查询A股行情 🏦）"
-        enrich: " 用于已知A股代码时批量查询实时行情和估值字段。"
-
-      get_hk_quotes:
-        side_effect_class: read_only
-        hint: "（正在查询港股行情 🇭🇰）"
-        enrich: " 用于查询港股实时行情。"
-
-      get_us_quotes:
-        side_effect_class: read_only
-        hint: "（正在查询美股行情 🇺🇸）"
-        enrich: " 用于查询美股实时行情。"
-
-      search_stock:
-        side_effect_class: read_only
-        hint: "（正在搜索股票代码 🔍）"
-        enrich: " 名称或代码不确定时使用，支持名称、代码和拼音模糊搜索。"
-
-      get_today_timeline:
-        side_effect_class: read_only
-        hint: "（正在查看当日分时走势 📉）"
-        enrich: " 用于查看A股当日分时价格和成交走势。"
-
-      get_history_kline:
-        side_effect_class: read_only
-        hint: "（正在读取历史K线 📊）"
-        enrich: " 用于查询A股日线、周线或月线历史行情。"
-
-      get_kline_with_indicators:
-        side_effect_class: read_only
-        hint: "（正在计算技术指标 🧮）"
-        enrich: " 需要MA、MACD、BOLL、KDJ或RSI等技术指标时优先使用。"
-
-      analyze_stock:
-        side_effect_class: read_only
-        hint: "（正在进行个股综合分析 🧐）"
-        enrich: " 用于一次获取个股行情、K线、技术指标、资金流和分红信息。"
-
-      compare_stocks:
-        side_effect_class: read_only
-        hint: "（正在对比多只股票 ⚖️）"
-        enrich: " 用于并排比较2至10只股票的行情和指标。"
-
-      scan_market:
-        side_effect_class: read_only
-        hint: "（正在按条件筛选股票 🔭）"
-        enrich: " 用于根据涨跌幅、换手率、量比、市盈率等条件选股。"
-
-      get_market_overview:
-        side_effect_class: read_only
-        hint: "（正在查看市场全景 🌏）"
-        enrich: " 用于获取主要指数、热门行业概念和市场涨跌统计。"
-
-      get_sector_analysis:
-        side_effect_class: read_only
-        hint: "（正在分析行业板块 🧭）"
-        enrich: " 用于查询板块行情、K线及龙头成分股。"
-
-  # ── TickDB 股票行情 ──────────────────────────────────────
-  # tickdb:
-  #   description: "TickDB 股票行情数据"
-  #   headers:
-  #     X-TickDB-Key: "if87o9K9D0fqcgMrVFLwsE5Krp8Z8HVT"
-  #   request_timeout: 30
-  #   truncate_limit: 4000
-
-  # ── 高德地图 ──────────────────────────────────────────────
+  real-time_news:
+    enabled: true
+    transport: sse
+    url: https://mcp.api-inference.modelscope.net/1db5a3c9b9b943/sse
+    description: 实时新闻与平台热榜
   amap-maps:
-    disabled: true  # Beta：待逐项审核
-    url: "https://mcp.api-inference.modelscope.net/e1abf638e8c84e/mcp"
-    description: "高德地图（地理编码/POI/路径规划/地点搜索）"
+    enabled: true
+    transport: http
+    url: https://mcp.api-inference.modelscope.net/acbd971456ad46/mcp
+    description: 高德地图（地理编码、POI、天气与路径规划）
     request_timeout: 15
-    tools:
-      maps_geo:
-        side_effect_class: read_only
-        hint: "（展开地图看了看 🗺️）"
-        enrich: " 用于地址→坐标转换（地理编码）。"
-      maps_ip_location:
-        side_effect_class: read_only
-        hint: "（查了查IP在哪 📍）"
-        enrich: " 用于IP地址归属地查询。"
-      maps_around_search:
-        side_effect_class: read_only
-        hint: "（在地图周围找了找 🔍）"
-        enrich: " 用于周边POI搜索。"
-      maps_text_search:
-        side_effect_class: read_only
-        hint: "（在地图上搜了一下 📝）"
-        enrich: " 用于关键词地点搜索。"
-      maps_search_detail:
-        side_effect_class: read_only
-        hint: "（正在查看地图详情 🏠）"
-        enrich: " 用于查看地点/POI详情。"
-      maps_bicycling:
-        side_effect_class: read_only
-        hint: "（正在规划骑行路线 🚲）"
-        enrich: " 用于骑行路径规划。"
-
-  # ── 八字命理 ──────────────────────────────────────────────
-  bazi-mcp:
-    disabled: true  # Beta：待逐项审核
-    url: "https://mcp.api-inference.modelscope.net/6f5b65c7897c43/mcp"
-    description: "八字/五行/命理推算"
-    tools:
-      getBaziDetail:
-        side_effect_class: read_only
-        hint: "（正在排盘推演八字 ☯️）"
-      getSolarTimes:
-        side_effect_class: read_only
-        hint: "（正在计算日出日落 🌅）"
-      getChineseCalendar:
-        side_effect_class: read_only
-        hint: "（翻了翻老黄历 📜）"
-        enrich: " 用于查询农历日期。"
-      getSolarTerms:
-        side_effect_class: read_only
-        hint: "（数了数节气 🍃）"
-        enrich: " 用于查询节气信息。"
-
-  # ── 菜谱查询 ──────────────────────────────────────────────
-  howtocook-mcp:
-    disabled: true  # Beta：待逐项审核
-    url: "https://mcp.api-inference.modelscope.net/58c96d150d0943/mcp"
-    description: "菜谱查询"
-    tools:
-      mcp_howtocook_whatToEat:
-        side_effect_class: read_only
-        hint: "（正在翻菜谱 🍳）"
-
-  # ── 12306 火车票 ──────────────────────────────────────────
   12306-mcp:
-    disabled: true  # Beta：待逐项审核
-    url: "https://mcp.api-inference.modelscope.net/9b18d6a824ef4e/mcp"
-    description: "12306 火车票查询"
-    tools:
-      get-tickets:
-        side_effect_class: read_only
-        hint: "（正在刷火车票 🚄）"
-        enrich: " 用于查询火车票余票和班次。"
-      get-interline-tickets:
-        side_effect_class: read_only
-        hint: "（正在计算中转路线 🔄）"
-        enrich: " 用于查询中转火车票方案。"
-      get-station-code-by-names:
-        side_effect_class: read_only
-        hint: "（正在查车站代码 🚉）"
-        enrich: " 用于查询火车站三字码。"
-      get-station-code-of-citys:
-        side_effect_class: read_only
-        hint: "（正在查城市车站 🏙️）"
-        enrich: " 用于查询城市所有火车站。"
-
-# ── 兜底提示 ──────────────────────────────────────────────
-_default_hint: "（正在处理中…）"
+    enabled: true
+    transport: http
+    url: https://mcp.api-inference.modelscope.net/982a6cb2f3484c/mcp
+    description: 12306 火车票、车站与列车经停查询
+  howtocook-mcp:
+    enabled: true
+    transport: http
+    url: https://mcp.api-inference.modelscope.net/c4d1c5986a6944/mcp
+    description: 菜谱查询与膳食推荐
+  bazisuanming:
+    enabled: true
+    transport: http
+    url: https://mcp.api-inference.modelscope.net/08ca710535fa4d/mcp
+    description: 八字排盘、反查公历时间与黄历查询

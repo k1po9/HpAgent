@@ -1,54 +1,44 @@
 # 架构总览
 
-HpAgent 通过统一 Account 和命令边界提供 Web / QQ 入口。Main Agent 面向交互，Work 保存持续委托，Run 是有限执行，Execution 是独立执行上下文；Surface Adapter 不拥有另一套 Agent Runtime。
+HpAgent 以 Web 和 QQ 提供 AI 助手。**Main** 是面向交互的 Agent，**Work** 保存持续委托，**Run** 表示一次有限执行，**Execution** 隔离一次 Run 内的执行上下文，持有自己的 attempt、租约与 fence。两种交互入口复用账号、命令和 Run 生命周期。
 
-```text
-Web Browser / QQ（SnowLuma → OneBot11 反向 WebSocket）
-          ↓
-Application / Conversation commands / Work commands
-          ↓
-PostgreSQL：Message、Work、requirement、wakeup、Run + Outbox
-          ↓
-Outbox Dispatcher → AgentLifecycleWorkflow
-          ↓
-StrategyRegistry：deterministic / fixed_workflow / generic_agent
-          ↓
-Execution：Context / Model / Actions / Memory / Workspace
-          ↓
-Run 终态 / 成果版本 / 保存事实 / WorkCompletionPolicy
-          ↓
-Web 查询与 SSE / notifications → deliveries → Web inbox / QQ
-```
+## L1 运行进程与事实流
 
-## 逻辑分层
+~~~mermaid
+flowchart LR
+    Browser["Web 工作台"] --> API["Web API"]
+    QQ["QQ / SnowLuma"] --> Ingress
+    subgraph Worker["主 Worker 进程"]
+        Ingress["QQ 接收"]
+        Schedule["Work 调度"]
+        Dispatch["Outbox 分发与对账"]
+        Activities["Run 与 Agent Activities"]
+        Delivery["QQ Delivery"]
+    end
+    API --> PG[("应用 PostgreSQL")]
+    Ingress --> PG
+    Schedule --> PG
+    PG --> Dispatch
+    Dispatch --> Temporal["Temporal"]
+    Temporal --> Activities
+    Activities --> PG
+    Activities --> External["模型、Hindsight、MCP、搜索等已配置服务"]
+    Activities --> Bytes[("文件字节存储")]
+    Temporal --> Document["独立 Document Worker"]
+    PG --> Delivery
+    Delivery --> QQ
+    Activities --> Redis[("Redis")]
+    Redis --> API
+    Migrate["Migration 进程"] --> PG
+~~~
 
-- **Surface Adapter**：HTTP、认证、SSE、QQ 协议、路由和投递格式；Web 通过共享 API 操作对话、文件、Work 与执行结果，具体导航和布局由前端决定。
-- **Application Service**：上下文组装、Main 委托工具、入口协调、记忆保留和渠道 Adapter。
-- **Domain Package**：Conversation、Work、Run、File、Research 等领域规则；交互、委托、执行、验收与投递分别记账。
-- **Persistence**：PostgreSQL 事务、Repository、Migration、Projection、Outbox、预算与容量事实。
-- **Durable Orchestration**：一个有限 Run Lifecycle，注册策略、Child Workflow、Activity、等待和终态。Work 到期调度是 PostgreSQL evaluator。
-- **Capability**：Model、Actions、MCP、Memory、Sandbox、Workspace、Research、Artifact 和 Document。
+图中 Document Worker 是注册和部署边界。具体文件入口是否能到达它由[组合根与文件路由](workspace.md#文档转换)决定。Web 查询直接读取 PostgreSQL，Redis 用于在线通知、短期 QQ 背景与缓存，连接丢失时依赖数据库恢复。Temporal 保存编排历史和远端执行信息。Hindsight 保存长期语义记忆，应用 PostgreSQL 保存授权和治理事实。文件字节与版本、归属、引用分别存储。
 
-主 Worker Composition Root 构造共享基础设施并注入 Activity；可变执行上下文按 Execution 隔离。API 接收命令和查询投影，QQ Ingress 复用命令，Delivery 只消费已提交通知。Heavy Document Worker 是独立资源进程边界，不形成另一套委托或文件系统。
+[Compose](../../docker-compose.yaml) 和镜像入口决定进程拓扑。[主 Worker](../../src/orchestration/worker.py) 先构造依赖，再启动编排与消费任务。[组合根](../../src/bootstrap/durable_runtime.py) 把持久化、模型、工具和专业能力注入 Activity。[Web lifespan](../../src/web_api/lifespan.py) 持有 API 连接池、可选 Redis、终态发布器和仅测试使用的 Fake 执行器。目录之间存在跨领域依赖，改动时沿实际调用者与事务追踪。
 
-## QQ 接入与回执
+## 阅读顺序
 
-业务渠道名为 `onebot11`，SnowLuma 2.2.0 是 QQ 协议实现，作为可选 Compose 服务运行。
-SnowLuma 主动连接 Worker 的内部 `ws://hpagent:8082/onebot/v11`；Worker 校验 Bearer、
-唯一 bot 身份和 Universal role，再核验实际登录账号、协议版本及 online/good。
-端口不发布到宿主；管理页面只绑定宿主回环。QQ readiness 与 Worker/Web liveness 分开。
-
-接收循环独立处理动作应答，业务消息经有界队列进入规范化、身份绑定、群聊触发与
-Conversation 命令。稳定的 bot/会话路由和外部消息 ID 决定幂等键；单连接代次隔离旧连接事件与迟到应答。
-反向 WebSocket 不提供持久入站队列，断线期间不能承诺补发。
-
-出站由独立 Delivery 消费 PostgreSQL 已提交的通知，以消息段数组发送，并保存逐片真实 QQ
-message_id。控制回复也等待匹配连接的动作回执。外发后结果未知或发送者丢失时保留 `uncertain`，
-经显式决议恢复，不能重跑内容 Run 或盲重发。Run 成功、Work 完成、渠道 accepted 与用户验收分别记账。
-图片只记录可下载来源；来源可读取不等于视觉模型已理解图片。
-
-Conversation 保留同对话单 active chat Run；Work Run 不占聊天槽、不伪造 Message、不强制依赖 Session / Git。单 Work 协调权、Execution attempt lease、资源锁和跨进程容量票据是四项独立约束。
-
-当前目录存在跨领域调用，并未形成严格依赖隔离；新增改动要沿实际事务和调用链检查，不能根据目录名假定边界已经闭合。
-
-按任务找入口见[代码地图](../reference/repository-layout.md)。继续阅读：[执行、状态与恢复](execution.md)、[Work](work.md)、[Workspace](workspace.md)、[能力边界](capabilities.md)、[Web 契约](web-ui.md)。操作见[功能指南](../operations/web-workbench.md)。
+- 从[执行](execution.md)追踪命令、运行和恢复，再按[代码地图](../reference/repository-layout.md)找入口。
+- 持续委托查 [Work](work.md)，文件版本与权限查 [Workspace](workspace.md)。
+- 模型的普通操作查[工具](tools.md)，专业子调用查[能力](capabilities.md)，长期上下文查[记忆](memory.md)。
+- 用户端查询、QQ 接收和外发查[交互](web-ui.md)，写入约束查[持久化](../reference/persistence.md)，变更时查[文档矩阵](../README.md#变更影响矩阵)。

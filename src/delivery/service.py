@@ -7,11 +7,13 @@ import json
 from uuid import uuid4, uuid5
 
 from account.identity import normalize_channel_subject
+from application.work.events import record_work_event
 from common.channel_result import ChannelSendResult
 from common.runtime_config import CapacityConfig
 from persistence.uow import UnitOfWork
+from persistence.work_requirements import WorkRequirementRepository
+from persistence.works import WorkRepository
 from work_domain.models import continuation
-from work_domain.persistence import WorkRepository
 
 
 class DeliveryTargetUnavailable(ValueError):
@@ -130,9 +132,9 @@ def enqueue_event(uow, work, event_id, event_type, run_id=None):
                           'delivery_blocked', 'delivery_accepted'}:
         return
     from work_domain.integration import completed_outputs
-    from work_domain.persistence import dto
+    from work_domain.serialization import to_json_value
 
-    results = dto(completed_outputs(uow, work)) if event_type == "completed" else []
+    results = to_json_value(completed_outputs(uow, work)) if event_type == "completed" else []
     enqueue(
         uow,
         work["account_id"],
@@ -233,7 +235,7 @@ class DeliveryReceiptHandler:
                 (notification["account_id"], notification["run_id"]),
             ).fetchone()
         )
-        requirement = WorkRepository.requirement(
+        requirement = WorkRequirementRepository.get(
             uow, work["account_id"], work["work_id"], work["current_requirement_revision"]
         )
         from work_domain.integration import criteria_satisfied, supplemental_evidence
@@ -245,11 +247,8 @@ class DeliveryReceiptHandler:
                 "user_acceptance_required",
                 receipt_ref=str(notification["notification_id"]),
             )
-            uow.execute(
-                "UPDATE works SET continuation=%s::jsonb,row_version=row_version+1,updated_at=GREATEST(now(),created_at,updated_at) WHERE work_id=%s",
-                (json.dumps(next_step), work["work_id"]),
-            )
-            WorkRepository.event(
+            WorkRepository.set_continuation(uow, json.dumps(next_step), work['work_id'])
+            record_work_event(
                 uow,
                 WorkRepository.get(uow, work["account_id"], work["work_id"]),
                 "delivery_accepted",
@@ -274,10 +273,7 @@ class DeliveryReceiptHandler:
                 if timing["kind"] == "daily"
                 else continuation("ready", "delivery_accepted")
             )
-            uow.execute(
-                "UPDATE works SET continuation=%s::jsonb,row_version=row_version+1,updated_at=GREATEST(now(),created_at,updated_at) WHERE work_id=%s",
-                (json.dumps(next_step), work["work_id"]),
-            )
+            WorkRepository.set_continuation(uow, json.dumps(next_step), work['work_id'])
 
 
 class DeliveryService:
@@ -345,20 +341,8 @@ class DeliveryService:
                     and work["status"] == "active"
                     and work["continuation"].get("receipt_ref") == str(row["notification_id"])
                 ):
-                    uow.execute(
-                        "UPDATE works SET continuation=%s::jsonb,row_version=row_version+1,updated_at=GREATEST(now(),created_at,updated_at) WHERE work_id=%s",
-                        (
-                            json.dumps(
-                                continuation(
-                                    "blocked",
-                                    "notification_target_unavailable",
-                                    receipt_ref=str(row["notification_id"]),
-                                )
-                            ),
-                            work["work_id"],
-                        ),
-                    )
-                    WorkRepository.event(
+                    WorkRepository.set_continuation(uow, json.dumps(continuation('blocked', 'notification_target_unavailable', receipt_ref=str(row['notification_id']))), work['work_id'])
+                    record_work_event(
                         uow,
                         WorkRepository.get(uow, work["account_id"], work["work_id"]),
                         "delivery_blocked",

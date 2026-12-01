@@ -9,13 +9,23 @@ import re
 import time
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, NoReturn, cast
 from uuid import UUID
 
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from actions.contracts import ActionCapability, ActionRequest
+from actions.contracts import (
+    ActionCapability,
+    ActionRequest,
+    ActionResult,
+    iter_result_json,
+    result_preview,
+    result_references,
+)
+from actions.runtime import ActionRuntime
 from agent_workflows.contracts import (
     AGENT_SCHEMA_VERSION,
     ApprovalStatusInput,
@@ -35,17 +45,19 @@ from agent_workflows.contracts import (
     ToolExecutionResult,
 )
 from application.execution_contracts import StableExecutionFailure
+from application.main_response import RESPOND
 from application.prompt_catalog import agent_prompt
 from application.prompt_clock import current_time_line
 from application.time_context import format_time_context
 from application.tool_policy import ToolPolicyError, agent_role, tool_policy
 from brain.contracts import BrainCapability
 from common.agent_policy import AgentPolicy
-from common.logging import log_event
+from common.logging import exception_fields, log_event
 from resources.model_budget_context import model_budget_scope
 from resources.model_governance_errors import classify_model_governance_failure
 from resources.run_budget import RunBudgetExhausted
 from run_domain.execution import StaleFencingToken, TranscriptVersionConflict
+from sandbox.tools.routing.models import ToolRetrievalError, ToolRoutingConfigurationError
 from tracing import (
     model_observation_metadata,
     trace_end,
@@ -85,6 +97,7 @@ class DurableAgentActivities:
         resource_prep: Any,
         lifecycle: Any,
         run_budget: Any = None,
+        output_publisher: Any = None,
         capabilities: Any = None,
         web_tools: Any = None,
         reconciler: ToolSideEffectReconciler | None = None,
@@ -106,11 +119,44 @@ class DurableAgentActivities:
         self.resource_prep = resource_prep
         self.lifecycle = lifecycle
         self.run_budget = run_budget
+        self.output_publisher = output_publisher
         self.capabilities = capabilities
         self.web_tools = web_tools
         self.reconciler = reconciler or UnsupportedToolSideEffectReconciler()
         self.fault_injector = fault_injector or NoopFaultInjector()
         self.approval_service = approval_service
+
+    def _publish_tool_raw(self, request, raw, size):
+        """Reuse immutable Run outputs, under the Activity's existing fence."""
+        from storage.tenant_file_store import FileTooLarge
+        from workspace.file_scope import RunFileScope
+
+        self.store.validate_and_renew_lease(request.account_id, request.run_id, request.lease_token)
+        if size > self.output_publisher.store.max_bytes:
+            raise FileTooLarge()
+        identity = hashlib.sha256(request.operation_id.encode()).hexdigest()
+        operation = f'tool-raw:{identity}'
+        name = f'tool-result-{identity}.json'
+        amounts = {'bytes_written': size, 'output_file_bytes': size}
+        self.run_budget.reserve(UUID(request.run_id), operation, amounts, enforce_limits=True)
+        try:
+            with TemporaryDirectory(prefix='hpagent-tool-result-') as root:
+                base = Path(root)
+                for directory in ('inputs', 'scratch', 'outputs'):
+                    (base / directory).mkdir()
+                scope = RunFileScope(UUID(request.run_id), base / 'inputs', base / 'scratch',
+                                     base / 'outputs', ())
+                with (scope.outputs_root / name).open('w', encoding='utf-8') as stream:
+                    stream.writelines(iter_result_json(raw))
+                published = self.output_publisher.publish(
+                    scope, operation, name, 'application/json', encoding='utf-8')
+        except Exception:
+            # Bytes may have reached the immutable store even if its ACK failed.
+            # Keep conservative accounting and never repeat the executed tool.
+            self.run_budget.settle(UUID(request.run_id), operation, amounts, 'estimated')
+            raise
+        self.run_budget.settle(UUID(request.run_id), operation, amounts, 'measured')
+        return published
 
     @activity.defn(name="file_action_approval_status_activity")
     async def file_action_approval_status(
@@ -232,6 +278,7 @@ class DurableAgentActivities:
             "turn": getattr(request, "turn", None),
             "operation_id": getattr(request, "operation_id", None),
             "activity_attempt": getattr(request, "execution_attempt", DurableAgentActivities._attempt()),
+            "lease_token": getattr(request, "lease_token", None),
         }
 
     @staticmethod
@@ -539,6 +586,11 @@ class DurableAgentActivities:
             delegatable_tools = []
             policy = tool_policy()
             role = agent_role(request.source.source_kind, execution["role"])
+            if tool_first and not policy.allows(role, RESPOND):
+                trace_metadata = {"error_code": "tool_policy_denied"}
+                await asyncio.to_thread(self.store.fail_operation, request.operation_id, "tool_policy_denied")
+                raise ApplicationError("Main 回答协议需要启用 respond_directly。",
+                                       type="tool_policy_denied", non_retryable=True)
             async with self._workspace(request):
                 await asyncio.to_thread(
                     self.store.validate_and_renew_lease, request.account_id, request.run_id, request.lease_token,
@@ -554,11 +606,14 @@ class DurableAgentActivities:
                     if request.final_only and not tool_first:
                         decision = await self.brain.generate_final_decision(messages=model_messages)
                     else:
-                        tools = await self.actions.select_tools(
+                        selection = await self.actions.select_tools(
                             user_content=request.objective or self._last_user_content(model_messages),
                             resource_key=self.context_bindings.resource_key(request),
                             execution_id=request.execution_id,
                         )
+                        if selection.status == "failed":
+                            raise selection.error or ToolRetrievalError("selection", "selection_failed")
+                        tools = list(selection.tool_schemas)
                         def tool_name(tool):
                             return tool.get("function", tool).get("name", "")
                         category_for = getattr(self.actions, "tool_category", lambda *_: None)
@@ -590,6 +645,12 @@ class DurableAgentActivities:
                                 'Main 每轮必须调用且仅调用一个真实工具动作。普通回答和最终收尾用 respond_directly；'
                                 '其他动作执行后继续根据真实回执决策。操作成功必须引用本轮真实返回的 command_receipt.command_id。'
                                 '不得用普通文本或伪工具文本结束。respond_directly 的回执只证明回答结束，不证明任何业务操作成功。'})
+                        log_event(model_logger, logging.INFO, "tool_manifest_selected", "tools",
+                                  **fields, status=selection.status,
+                                  ordinary_candidate_count=len(selection.tool_schemas),
+                                  manifest_tool_count=len(tools),
+                                  tools=[tool_name(tool) for tool in tools],
+                                  reasons=selection.audit.get("reasons", []))
                         model_messages.insert(1 if model_messages and model_messages[0].get("role") == "system" else 0, {
                             "role": "system",
                             "content": agent_prompt("tool_availability") + "\n" + json.dumps({
@@ -614,7 +675,7 @@ class DurableAgentActivities:
             )
             invalid_action = tool_first and (len(calls) != 1 or
                 calls[0].name not in {tool_name(t) for t in tools} or
-                (request.final_only and calls[0].name != 'respond_directly'))
+                (request.final_only and calls[0].name != RESPOND))
             if invalid_action:
                 if request.final_only:
                     raise ApplicationError('Main did not select a terminal tool action',
@@ -650,7 +711,7 @@ class DurableAgentActivities:
                 "display_summary": content[:240],
                 "content": content,
             }
-            if tool_first and calls and calls[0].name == 'respond_directly':
+            if tool_first and calls and calls[0].name == RESPOND:
                 payload['response_action'] = True
             version = await asyncio.to_thread(
                 self.store.complete_operation_with_event,
@@ -683,6 +744,12 @@ class DurableAgentActivities:
             trace_metadata = {"error_code": exc.code}
             await asyncio.to_thread(self.store.fail_operation, request.operation_id, exc.code)
             raise ApplicationError("Agent transcript 版本冲突。", type=exc.code, non_retryable=True) from exc
+        except (ToolRetrievalError, ToolRoutingConfigurationError) as exc:
+            code = exc.code if isinstance(exc, ToolRetrievalError) else "tool_retrieval_configuration_invalid"
+            trace_metadata = {"error_code": code}
+            await asyncio.to_thread(self.store.fail_operation, request.operation_id, code)
+            raise ApplicationError("工具选择失败，模型请求未发送。", type=code,
+                                   non_retryable=True) from exc
         except Exception as exc:
             governance = classify_model_governance_failure(exc)
             if governance is not None:
@@ -726,11 +793,15 @@ class DurableAgentActivities:
     async def _main_response(self, request, payload):
         from application.main_response import execute_response
         operation = request.operation_id + ':respond'
-        if self.run_budget is not None:
-            await asyncio.to_thread(self.run_budget.reserve, request.run_id, operation, {'tool_calls': 1})
-        result = await asyncio.to_thread(execute_response, self.store, request, payload)
-        if self.run_budget is not None:
-            await asyncio.to_thread(self.run_budget.settle, request.run_id, operation, {'tool_calls': 1}, 'measured')
+        budget = self.run_budget if tool_policy().allows("main", RESPOND) else None
+        if budget is not None:
+            await asyncio.to_thread(budget.reserve, request.run_id, operation, {'tool_calls': 1})
+        try:
+            result = await asyncio.to_thread(execute_response, self.store, request, payload)
+        except ToolPolicyError as exc:
+            raise ApplicationError(str(exc), type="tool_policy_denied", non_retryable=True) from exc
+        if budget is not None:
+            await asyncio.to_thread(budget.settle, request.run_id, operation, {'tool_calls': 1}, 'measured')
         if request.final_only and result.decision_type != 'final':
             raise ApplicationError('Main terminal action was rejected',
                 type='main_tool_protocol_invalid', non_retryable=True)
@@ -840,6 +911,10 @@ class DurableAgentActivities:
             )
             if actual_version != request.transcript_version:
                 raise TranscriptVersionConflict("tool input transcript version changed")
+            policy = tool_policy()
+            name = request.tool_call.name
+            if name in policy.tools and not policy.is_enabled(name):
+                raise ApplicationError(f"工具 {name} 已关闭", type="tool_policy_denied", non_retryable=True)
             self._heartbeat(
                 run_id=request.run_id,
                 activity_kind="tool_execution",
@@ -872,7 +947,7 @@ class DurableAgentActivities:
                                            type='delegation_scope_denied', non_retryable=True)
                 if request.tool_call.name in WEB_TOOLS | RESULT_TOOLS:
                     try:
-                        tool_policy().require(agent_role(request.source.source_kind, execution["role"]), request.tool_call.name)
+                        policy.require(agent_role(request.source.source_kind, execution["role"]), name)
                     except ToolPolicyError as exc:
                         raise ApplicationError(str(exc), type="tool_policy_denied", non_retryable=True) from exc
                 parent_result_tool = self.capabilities is not None and request.tool_call.name in RESULT_TOOLS
@@ -1024,6 +1099,7 @@ class DurableAgentActivities:
                             else:
                                 await asyncio.to_thread(self.run_budget.release,request.run_id,request.operation_id)
                         raise
+                    result_value = cast(ActionResult, result_value)
                     if self.run_budget is not None and not web_tool:
                         measured = {dimension: 0 for dimension in reservation}
                         measured["tool_calls"] = 1
@@ -1061,31 +1137,23 @@ class DurableAgentActivities:
                             original_error_code="action_result_error",
                         )
                     self.fault_injector.hit("tool_side_effect_succeeded_before_ack")
+            # Preparation has no tool retries. Root output publication requires
+            # the already-configured publisher and budget; branches stay read-only.
+            publish_raw = (
+                lambda raw, size: self._publish_tool_raw(request, raw, size)
+            ) if execution['role'] == 'root' and self.output_publisher is not None and self.run_budget is not None else None
+            result_value = cast(ActionResult, await asyncio.to_thread(
+                ActionRuntime.prepare_result, result_value, publish_raw))
+            result_ref = f"agent-tool-result:{request.operation_id}"
+            observation_content = result_value.to_observation(
+                receipt_ref=result_ref if request.source.source_kind == 'work' and not result_value.failed else '')
             if result_value.failed:
-                observation_content = json.dumps(
-                    {
-                        "success": False,
-                        "error": str(
-                            result_value.error or "tool execution failed"
-                        ),
-                    },
-                    ensure_ascii=False,
-                )
                 display_text = (
                     f"Tool {request.tool_call.name} failed: "
-                    f"{result_value.error or 'tool execution failed'}"
+                    f"{result_preview(result_value.error or 'tool execution failed', 240)}"
                 )
             else:
-                display = result_value.display_result
-                observation_content = (
-                    display
-                    if isinstance(display, str)
-                    else json.dumps(display, ensure_ascii=False, default=str)
-                )
-                display_text = observation_content
-            result_ref = f"agent-tool-result:{request.operation_id}"
-            if request.source.source_kind == 'work' and not result_value.failed:
-                observation_content += f"\nVerified execution receipt reference: {result_ref}"
+                display_text = result_preview(result_value.display_result, 240)
             payload = {
                 "schema_version": AGENT_SCHEMA_VERSION,
                 "operation_id": request.operation_id,
@@ -1191,7 +1259,7 @@ class DurableAgentActivities:
                 )
             else:
                 await asyncio.to_thread(self.store.fail_operation, request.operation_id, str(code))
-            log_event(tool_logger, logging.ERROR, "tool_execution_failed", "tool", **fields, status="failed", error_code=code, elapsed_ms=round((time.monotonic() - started) * 1000))
+            log_event(tool_logger, logging.ERROR, "tool_execution_failed", "tool", **fields, status="failed", error_code=code, elapsed_ms=round((time.monotonic() - started) * 1000), **exception_fields(exc))
             if isinstance(exc, ApplicationError):
                 raise
             if governance is not None:
@@ -1221,8 +1289,39 @@ class DurableAgentActivities:
             result_ref=result.result_ref,
             fencing_token=request.lease_token,
             side_effect_class=side_effect_class,
+            tool_success=result.tool_success,
+            raw_json_bytes=result_value.metadata["result_processing"].get("raw_json_bytes"),
+            raw_available=result_value.metadata["result_processing"].get("raw_available"),
+            raw_location=result_value.metadata["result_processing"].get("raw_location"),
+            summary_status=result_value.metadata["result_processing"].get("summary_status"),
+            processing_error=result_value.metadata["result_processing"].get("processing_error"),
+            observation_bytes=len(observation_content.encode("utf-8")),
+            file_ids=self._result_file_ids(result_value),
         )
         return result
+
+    @staticmethod
+    def _result_file_ids(result: ActionResult) -> list[str]:
+        """Log only file identities from existing result/publication references."""
+        references = result_references(result.output)
+        candidates = [references.get("file_id"),
+                      result.metadata.get("result_processing", {}).get("raw_file_id")]
+        file_ids = references.get("file_ids")
+        if isinstance(file_ids, list):
+            candidates.extend(file_ids)
+        outputs = references.get("outputs")
+        if isinstance(outputs, list):
+            candidates.extend(item.get("file_id") for item in outputs if isinstance(item, dict))
+        valid = set()
+        for candidate in candidates:
+            if isinstance(candidate, str):
+                try:
+                    value = UUID(candidate)
+                except ValueError:
+                    continue
+                if value.int:
+                    valid.add(str(value))
+        return sorted(valid)
 
     @activity.defn(name="planning_activity")
     @fenced_activity

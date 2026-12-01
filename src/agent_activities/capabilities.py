@@ -150,6 +150,7 @@ class CapabilityActivities:
     def discover(self, surface):
         if surface not in {"chat", "work"}:
             return []
+        role = agent_role(surface)
         available = {
             (d["key"], d["contract_version"]): d
             for d in self.facts.registry.discover(surface, set(self.facts.services))
@@ -165,10 +166,12 @@ class CapabilityActivities:
                 },
             }
             for name, b in self.bindings.items()
-            if (d := available.get((b.key, b.contract_version))) is not None
-        ] + (discover() if available else [])
-        role = agent_role(surface)
-        return [tool for tool in manifests if self.tool_policy.allows(role, tool["function"]["name"])]
+            if self.tool_policy.allows(role, name)
+            and (d := available.get((b.key, b.contract_version))) is not None
+        ]
+        if available:
+            manifests.extend(tool for tool in discover() if self.tool_policy.allows(role, tool["function"]["name"]))
+        return manifests
 
     @activity.defn(name="prepare_capability_activity")
     @fenced_activity
@@ -284,6 +287,9 @@ class CapabilityActivities:
             (operation_id,),
         ).fetchone()
         if not prior:
+            binding = self.binding_for(definition["key"], definition["contract_version"])
+            if not self.tool_policy.is_enabled(binding.tool_name):
+                raise ResourceDenied(f"工具 {binding.tool_name} 已关闭")
             counts = uow.execute(
                 "SELECT count(*) AS total,count(*) FILTER(WHERE account_id=%s) AS account,"
                 "count(*) FILTER(WHERE parent_execution_id=%s) AS parent FROM run_executions "

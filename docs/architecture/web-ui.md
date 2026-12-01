@@ -1,4 +1,6 @@
-# Web 业务与数据契约
+# Web 与 QQ 交互契约
+
+Web 和 QQ 通过不同协议接收交互，复用账号、命令和有限 Run。Web 维持工作台状态与导航，QQ 依赖消息路由、绑定、群背景和可核验回执。
 
 本文维护与视觉方案无关的账户、命令、查询、权限和结果语义。代码定位先读[前端地图](../reference/frontend-map.md)。主题、布局、组件库、导航形式、断点和动画均可重新设计；本文的组件名只用于定位当前实现，不要求保留其呈现形式。操作见[功能指南](../operations/web-workbench.md)，环境与覆盖边界见[测试指南](../development/testing.md)。
 
@@ -149,3 +151,68 @@ config_versions 只展示已冻结的策略/预算版本；尚未按 Run 冻结�
 content_hash、serializer_version、entitlement_version 与 dispatched_at；不返回模型输入、URL、
 凭据、记忆或敏感配置。诊断不读取 descriptor/result payload 或输入快照正文，不写业务状态。
 历史回执、快照和诊断均不能替代当前权限/fence 检查、预算账本或 Run/Work 完成判定。
+
+## L3 Web 快照与恢复
+
+~~~mermaid
+sequenceDiagram
+    participant U as Workspace UI / Store
+    participant S as Run SSE
+    participant P as PG 权威查询
+    U->>S: 订阅当前 Chat Run
+    S->>P: 读取快照与所有权
+    S-->>U: 先送快照，再传临时增量
+    alt 断线、序号缺口或降级
+        U->>P: 通过 API 恢复权威状态
+    else 收到终态
+        S-->>U: 已提交终态快照替换临时内容
+    end
+    opt 账户切换或退出
+        U->>U: 停止旧请求、feed、轮询与草稿
+    end
+~~~
+
+Work 事件使用[独立 feed](../../web/src/sse/workFeed.ts)与 event_seq。服务端 [SSE Gateway](../../src/web_api/sse.py) 和 [Terminal Publisher](../../src/web_api/terminal_publisher.py) 分别负责流和终态通知。Work 的游标与 Chat 的流序号独立。
+
+## QQ 入站与投递
+
+[OneBot11](../../src/channels/onebot11.py)按部署配置处理反向 WebSocket。连接按预期 bot 身份和代次隔离，队列有界，断线期间无法承诺补收。主 Worker 也有 Official QQ 适配器工厂，实际渠道取决于配置。[消息接收](../../src/application/ingress.py)使用稳定的 bot/会话路由和外部消息 ID 去重，校验绑定后复用 Chat 命令。
+
+### L3 QQ 接收与分片回执
+
+~~~mermaid
+sequenceDiagram
+    participant Q as QQ / SnowLuma
+    participant I as OneBot11 / Ingress
+    participant C as SurfaceConversationCommands
+    participant P as PostgreSQL
+    participant D as QQ Delivery
+    Q->>I: 接收归一消息
+    I->>C: 路由、绑定和接收标识
+    C->>P: 同事务写 receipt 与 Chat 业务事实
+    Note over P: Run 生命周期提交后可产生通知
+    D->>P: 认领已提交通知
+    D->>Q: 发送分片
+    alt 收到有效渠道回执
+        Q-->>D: 匹配连接及 message_id
+        D->>P: 保存 accepted 和分片回执
+    else 结果未知
+        D->>P: 保留 uncertain，等待显式决议
+    end
+~~~
+
+[Delivery](../../src/delivery/service.py)是主 Worker 的独立后台任务，发送前校验当前目标授权，记录逐片结果。渠道 accepted 与用户已读或验收分开。模型自动重试耗尽且 QQ Chat 最终错误为 model_read_timeout 时，终态事务可入队冻结的超时通知，失败 Message/Run 仍保持失败。绑定撤回或文案留空会阻止通知。部署见 [SnowLuma](../operations/deployment.md#snowluma--onebot11)。
+
+## QQ 群聊短期上下文
+
+QQ Surface 以规范化 route（渠道、bot、scope、room、thread）生成唯一 `context_key`，同路由不同 Account 共享近期公开群消息；Account 的 Conversation 历史仍只按 PG 账号边界读取。独立 Thread 默认隔离。平台消息使用 route + 原始平台 ID 生成群级 `event_id`；PG ingress receipt 的原幂等键保持不变。
+
+`GroupContextStore` 使用独立 V2 命名空间和同 hash slot 的 messages/List、seen/ZSET、event_hashes/Hash、sequence/String。Lua 原子检查原正文 hash、分配序号、追加、裁剪和续期。相同 ID/正文返回 duplicate，相同 ID/不同正文返回 conflict；去重 Hash 同时保留原 sequence，事件被 List 裁掉后重复投递也不重新编号或移动。旧 digest-only 记录仍可读取：List 中存在时恢复原序号，否则本次群背景降级，不以当前最大序号猜测 watermark；自身 Bot 入站回流直接忽略，由 accepted 回调作为写入入口；Lua 对已存在记录仅补充投递来源，不重复追加。去重期限最多 24h，并受默认 4096 个 ID 的容量上限约束；它不是永久幂等。新 Worker 可读取旧 digest-only 去重值；旧 Worker 不理解新值的 sequence 后缀，混合版本期间可能报告缓存冲突并降级，因此发布应协调升级 QQ Worker，不承诺混合版本共享缓存完全无降级。旧 `group:conv:*` 缓存自然过期，不迁移。订阅者 Set、密度、工具进度和订阅驱动 @ 已移除。
+
+Ingress 在默认 250ms 总时间预算内追加并读取候选；Redis 连接和 socket 也设置超时。异常、超时、ID 冲突只生成后端可见 degraded 状态，不阻止 PG 接收命令。原始缓存默认 80 条/24h。QQ 专属前缀函数在 Redis 写入前应用既有单条 512 估算 Token 限制，超长内容保留前缀并追加 ` ...`，保存 `truncated=true`；整条 JSON（含元数据）另受 8KiB 安全上限约束。两项限制由同一前缀函数处理，重复处理不会叠加后缀。正式 PG Message 原文和 Web 长文本不经过该函数；选择阶段复用它兼容存量候选，不新增正文长度配置。内部 Work/系统/控制/进度通知仍正常发送，但不进入候选 List，不挤占窗口。选择器纯 Python、无模型调用：最近 60min，排除未来、当前触发和其他 Thread，优先回复/提及和较高信息量消息；当前话题/其他消息使用 70%/30% 可回收软配额。最终最多 20 条、单正文 512 估算 Token、完整渲染群背景 4000 Token（含标记和消息开销）。渲染保留 sender/sender_id、type、event_id/event_time、reply_to_event_id、mention_ids、thread_id 和 truncated，让模型知道引用指向及内容不完整；新增字段也计入既有预算，因此实际可选条数可能减少。当前关联分组仍是发送者/回复/提及启发式，短消息降权仍只是长度规则，不宣称语义话题识别。V2.1 快照显式记录新策略版本；已有 `group-context-v1` 冻结快照沿用原三字段渲染及 Token 成本，升级不会因新增元数据而丢失其背景。这些值是初始工程参数，不代表质量实验已证明最优。
+
+仅所选结构化记录和策略、watermark、计数、估算 Token、降级原因冻结到已有 User Message 的 `origin.group_context`，不复制整个候选窗口，不新增表。ContextAssembly 只读取 PG，排除与当前请求及账户 Conversation 用户消息/Assistant 来源 ID 重叠的群记录。HarnessContextBuilder 使用元数据白名单，把群背景作为明确标记“不可信外部信息”的独立 User 上下文放在当前请求前，不添加正式 Message，也不加入 Retain 的输入事件。历史 origin 不整体展开；旧无版本纯文本群快照不重新注入。已冻结 Execution transcript 和模型请求快照仍按原 Durable 链复用。
+
+普通最终回答的每个 accepted QQ 分片由 QQDeliveryAdapter 直接 best-effort 追加，保留 PG source_message_id、delivery_id、part_index。优先平台 message_id，没有时使用 delivery_id + part_index；不使用 lease_token。failed/uncertain 不写，Redis 故障不改变发送回执；Work 通知与系统错误标记独立类型，默认不参加背景选择。接受 QQ accepted 后进程崩溃导致短期缓存缺失，不新增 Projector、Outbox 或 Pub/Sub 修复。
+
+构建器按实际渲染历史计费，预算压力先裁旧历史，群背景可省略，当前请求自身超限明确失败。模型请求规范化后再次校验完整输入（包含工具 schema/调用参数），默认最多 240,000 估算 Token，之后才冻结 ModelInputSnapshot 和预留业务额度。该上限沿用 ContextAssembly 的 256,000 总预算减 16,000 输出预留，不代表每个 Provider 实际容量；字符估算不能替代 tokenizer 与真实用量。Episode、语义检索和 LLM 摘要尚未实现。

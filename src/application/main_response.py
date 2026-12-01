@@ -121,9 +121,12 @@ def execute_response(store, request, decision):
     from jsonschema.exceptions import ValidationError
 
     from agent_workflows.contracts import ModelDecisionResult
+    from application.tool_policy import ToolPolicyError
 
     try:
         return _execute_response(store, request, decision)
+    except ToolPolicyError:
+        raise
     except (ValidationError, ValueError) as exc:
         operation = request.operation_id + ':respond'
         prior = store.begin_operation(operation, request.run_id, 'tool')
@@ -148,16 +151,18 @@ def _execute_response(store, request, decision):
     from jsonschema import Draft202012Validator, FormatChecker
 
     from agent_workflows.contracts import ModelDecisionResult
+    from application.tool_policy import tool_policy
 
-    call = decision['tool_calls'][0]
-    call_id = call['tool_call_id']
-    arguments = decision['tool_call_arguments'][call_id]
-    Draft202012Validator(MANIFEST['function']['parameters'], format_checker=FormatChecker()).validate(arguments)
     operation = request.operation_id + ':respond'
     ref = 'main-response:' + operation
     previous = store.begin_operation(operation, request.run_id, 'tool')
     if previous is not None:
         return ModelDecisionResult(**{**previous['decision'], 'tool_calls': ()})
+    tool_policy().require('main', RESPOND)
+    call = decision['tool_calls'][0]
+    call_id = call['tool_call_id']
+    arguments = decision['tool_call_arguments'][call_id]
+    Draft202012Validator(MANIFEST['function']['parameters'], format_checker=FormatChecker()).validate(arguments)
     with UnitOfWork(store.database_url) as uow:
         store._assert_fence(uow)
         identity = uow.execute('SELECT * FROM runs WHERE run_id=%s AND account_id=%s',

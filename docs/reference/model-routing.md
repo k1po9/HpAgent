@@ -2,7 +2,7 @@
 
 模型配置分三层：`.env` 保存供应商凭据和模型目录，`config/models.yaml` 决定用途，`docker-compose.yaml` 将所需变量送入对应服务。只有定义变量，不会自动选用模型，也不会自动增加回退链。
 
-## 以后去哪里修改
+## 配置位置
 
 | 想改什么 | 编辑哪里 | 说明 |
 | --- | --- | --- |
@@ -14,7 +14,7 @@
 | Web/QQ输出长度、等待预算 | `config/models.yaml` 的 chat 链 max_tokens / timeout | 旧 channel_overrides 仅兼容读取并告警，不进入正式 Agent 调用；专业能力可有独立预算 |
 | HTML成果读取超时 | `.env` 的 `ARTIFACT_MODEL_READ_TIMEOUT_SECONDS` | 不会因此自动选择旗舰模型 |
 
-Beta实际编辑路径为 `/home/hp/deploy/hpagent-beta/.env` 和 `/home/hp/deploy/hpagent-beta/config/models.yaml`。开发源码在另一目录；修改后需保持发布版本与Beta一致，不能认为开发目录改动会自动同步。
+在目标部署目录编辑私有环境和版本匹配的模型配置。开发目录与部署目录分别生效。
 
 ## 实际用途对照
 
@@ -26,7 +26,7 @@ Beta实际编辑路径为 `/home/hp/deploy/hpagent-beta/.env` 和 `/home/hp/depl
 | 记忆召回查询改写 | fast | siliconflow / SILICONFLOW_HIGHSPEED_MODEL | [BrainEngine](../../src/brain/engine.py) |
 | 长工具结果摘要 | fast | 同上 | [ActionRuntime](../../src/actions/runtime.py) |
 | 上下文压缩／摘要 | fast | 同上 | [Activity上下文](../../src/agent_activities/runtime.py)传入selector给上下文构建 |
-| 显式推理链 | reasoning | siliconflow / SILICONFLOW_FLAGSHIP_MODEL | [Worker注册](../../src/orchestration/worker.py)；当前没有发现业务主动选择reasoning，不自动切换 |
+| 显式推理链 | reasoning | siliconflow / SILICONFLOW_FLAGSHIP_MODEL | [模型资源注册](../../src/bootstrap/worker_dependencies.py)；当前没有发现业务主动选择reasoning，不自动切换 |
 | 工具语义检索 | embedding | siliconflow / SILICONFLOW_EMBEDDING_MODEL | [Embedding客户端](../../src/resources/embedding.py) |
 | 工具候选重排 | rerank | siliconflow / SILICONFLOW_RERANK_MODEL | [Rerank客户端](../../src/resources/reranker.py) |
 | 长期记忆提取／归纳生成模型 | Hindsight独立配置 | service.llm 默认 MINIMAX_STANDARD_MODEL；两个子模型默认继承 | [质量配置](../../config/hindsight.yaml)；不走 fast 链 |
@@ -34,7 +34,7 @@ Beta实际编辑路径为 `/home/hp/deploy/hpagent-beta/.env` 和 `/home/hp/depl
 | 网页搜索、抓取、Office转PDF | 非生成模型服务本身 | SearXNG、HTTP抓取、Gotenberg等 | 研究中的报告生成仍用chat；PDF转换本身不选择LLM |
 | 图像生成 | image=[] | 关闭 | 不影响独立的图片上传 |
 
-`FLAGSHIP/STANDARD/HIGHSPEED`只是你给供应商模型目录起的标签，不是模型供应商认可的固定等级，也不等于账户A/B/C权限。三个变量可以填同一个模型ID，依然可按各链的超时、输出长度和请求参数分别运行。
+`FLAGSHIP/STANDARD/HIGHSPEED`只是你给供应商模型目录起的标签，不是模型供应商认可的固定等级，账号访问权按端点的 access_tier 查验。三个变量可以填同一个模型ID，依然可按各链的超时、输出长度和请求参数分别运行。
 
 需要按端点设置账号访问档位时，在对应模型条目使用 `access_tier`，省略仍为 `standard`。
 该值进入现有账号 entitlement 检查，不是供应商请求参数，也不改变账号自己的权限。

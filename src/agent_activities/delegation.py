@@ -150,7 +150,8 @@ class DelegationActivities:
             parent = current_execution(uow)
             if parent["role"] != "root" or run["executor_key"] != "work_agent":
                 raise DelegationDenied("only Generic Work root may delegate")
-            tool_policy().require("worker", DELEGATE_TOOL)
+            policy = tool_policy()
+            policy.require("worker", DELEGATE_TOOL)
             existing = uow.execute(
                 "SELECT * FROM execution_delegations WHERE execution_id=%s",
                 (parent["execution_id"],),
@@ -174,6 +175,9 @@ class DelegationActivities:
             for brief in briefs:
                 if not set(brief["tool_names"]) <= set(manifest):
                     raise DelegationDenied("branch tools exceed the parent's read-only manifest")
+                for name in brief["tool_names"]:
+                    policy.require("worker", name)
+                    policy.require("subagent", name)
                 for node in brief["node_ids"]:
                     candidate = uow.execute(
                         "SELECT 1 FROM run_resource_candidates WHERE account_id=%s "

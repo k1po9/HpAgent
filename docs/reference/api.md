@@ -1,15 +1,22 @@
-# HTTP API 参考
+# HTTP、查询与 SSE 参考
 
-Compose 中 FastAPI 监听 `127.0.0.1:8080`。`GET /health/live`、`GET /health/ready` 无需认证。Route 定义按业务位于 [`src/web_api/routes/`](../../src/web_api/routes/)，由 [app.py](../../src/web_api/app.py) 装配；完整路径与 DTO 以应用 OpenAPI 为准，测试位于 `test/web_api/`；下表只列主要操作。
+[应用工厂](../../src/web_api/app.py)装配[路由](../../src/web_api/routes/)。请求字段和响应类型以路由与[模型](../../src/web_api/models.py)为准。Web 客户端入口见 [resources.ts](../../web/src/api/resources.ts)。账号归属、Origin/CSRF 与幂等键由[请求依赖](../../src/web_api/dependencies.py)检查，状态和业务错误由[错误映射](../../src/web_api/error_handlers.py)投影。
 
-认证入口为 `POST /auth/register`、`POST /auth/login`、`POST /api/v1/auth/logout`。注册包含 username / password，可选 invite_code；省略邀请使用默认自助 entitlement。Browser mutation 要求 Session Cookie、允许的 Public Origin、CSRF 与相应幂等键。Upload Content 使用 `application/octet-stream`，普通请求使用 JSON，event stream 使用 `text/event-stream`。
+| 基础入口 | 用途 |
+| --- | --- |
+| GET /health/live、GET /health/ready | API 存活与就绪分别观察。Worker 就绪使用独立探针。 |
+| GET /auth/login、POST /auth/login | 登录页面及登录请求，成功登录返回 303。 |
+| POST /auth/register、POST /api/v1/auth/logout | 用户注册和退出。退出成功返回 204。 |
+| GET /api/v1/me、/api/v1/identity-bindings/qq/challenges 下的入口 | 当前会话、CSRF 和 QQ 绑定流程。 |
 
-## Chat 与发布检查消费者
+API 进程在容器内监听 0.0.0.0，默认端口 8080。Compose 默认只向宿主回环发布 API 端口。健康路由无需登录，生产环境关闭交互式 API 文档。下列条目集中记录工作台依赖的行为，路由源码和应用 OpenAPI 提供完整路径。
+
+注册需要 username、password，可选 invite_code。登录成功会设置 Session Cookie，后续浏览器写入按各路由要求带 Cookie、公开 Origin、CSRF 和必要的幂等键。文件内容使用 application/octet-stream，业务请求使用 JSON，SSE 使用 text/event-stream。
+
+## Chat 命令与查询
 
 | 请求/事实 | 当前返回与限制 |
 | --- | --- |
-| `POST /auth/login` | JSON username/password/return_to；成功303并设置Session Cookie，不是JSON成功体 |
-| `GET /api/v1/me` | account与csrf_token；后续浏览器写请求同时满足Cookie、Origin与CSRF检查 |
 | `POST /api/v1/conversations` / `.../{conversation_id}/messages` | 分别201/202；发送消息返回run，使用稳定幂等键，不因未知响应擅自重发 |
 | `GET /api/v1/conversations/{conversation_id}/messages` | 分页条目字段为`items`；助手消息`status=completed`与Run的`succeeded`含义不同 |
 | `GET /api/v1/runs/{run_id}` | Run成功终态为`succeeded`；检查成果还须核实消息的`produced_by_run_id`及非空内容 |
@@ -47,7 +54,7 @@ Work 快照的 `results` 数组从当前完成回执的 typed evidence 解析，
 
 Work 快照另含可空 `progress`：policy_version、failure_limit、no_progress_limit、consecutive_failures、no_progress_count、blocked_reason（no_progress / repeated_failure / null）；可空 `daily_baseline` 为 run_id、previous_run_id、changed。它们来自当前 revision 的权威事实；daily Run admission 另冻结 input_snapshot.daily_baseline_run_id。无变化轮次正常成功，SSE 仍可观察事件，但不产生逐轮通知。预算解除要求 limits 至少一项实际增加；同值命令不会解除 budget_exhausted。具体恢复规则见 [Work](../architecture/work.md#有界推进与静默通知)。
 
-Requirement 核心字段为 objective、capability_key、spec；另有 constraints、acceptance_criteria、completion_mode、timing、resource_requests、deliverable_policy。能力是 reminder / research_report / generic_work / artifact_build；Generic Work 的验收 evidence_types 为 output_exists / check_passed / workspace_saved，并使用服务器求值的准确成果证据；input 命令可显式选取已有不可变能力输出。注册 executor 决策由服务端完成。daily 要求 ongoing；once 带 offset。旧 `/api/v1/tasks` 及 Task schedule / resources 入口已退休，没有兼容双写层。
+Requirement 核心字段为 objective、capability_key、spec；另有 constraints、acceptance_criteria、completion_mode、timing、resource_requests、deliverable_policy。能力是 reminder / research_report / generic_work / artifact_build；Generic Work 的验收 evidence_types 为 output_exists / check_passed / workspace_saved，并使用服务器求值的准确成果证据；input 命令可显式选取已有不可变能力输出。注册 executor 决策由服务端完成。daily 要求 ongoing；once 带 offset。
 
 创建或修改 timing 时，once 的 `due_at` 必须严格晚于服务端当前时间，否则返回 HTTP 422
 `work_time_in_past`（`retryable=false`），`error.details` 含 `due_at` 和 `server_now`。

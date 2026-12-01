@@ -1,105 +1,50 @@
 # Work：持续委托与有限执行
 
-本文描述当前Work与执行契约；模块入口见[代码地图](../reference/repository-layout.md)，验证方式见[测试指南](../development/testing.md)。
+[AcceptWork](../../src/application/work/accept_work.py)写持久 Work、不可变 requirement、初始控制事实与唤醒。接受和创建一次 Run 分开。[AdvanceWork](../../src/application/work/advance_work.py)与[调度分发](../../src/application/work/dispatch_due_work.py)汇入 [AdmitWorkRun](../../src/application/work/admit_work_run.py)。Work Run 没有 Chat Message，不占对话槽。关联 Conversation 记录来路，不继承其全文和资料权限。Work Context 由[冻结需求、checkpoint 和显式输入](../../src/application/work_context.py)组成。
 
-## 主体与执行身份
+## L2 委托、推进与完成
 
-| 对象 | 职责与边界 |
-| --- | --- |
-| Account | 跨 Web / QQ 的所有权、模型访问、日额度和容量主体。 |
-| Main Agent / Conversation | 理解当前交互、创建或调整 Work；保留聊天顺序与同对话单 active chat Run。 |
-| Work | 持续委托；保存当前 requirement revision、checkpoint、continuation、control epoch 和协调 Run 指针。 |
-| Run | 有限执行事实；保存冻结输入、策略版本、预算、执行结果和终态。Work Run 的 Conversation / trigger Message 为空；当前所有 Run 的 session_id 为空。 |
-| Execution | Run 内独立的 root 或 Subagent 上下文；有自己的 transcript、segment、attempt lease、fencing token 和 operation。 |
-| Artifact / Workspace | 成果版本与长期资源。生成、发布、保存、采用分别记录，不能以某一项冒充全部完成。 |
-| Notification / Delivery | 不可变通知与每个目标的投递状态；渠道接受、用户读取和用户验收是不同事实。 |
-
-Work 生命周期为 `active / pausing / paused / stopping / stopped / completed`；continuation 为 `ready / at_time / awaiting_input / awaiting_delivery / retry_after / blocked / none`。Run 终态为 `succeeded / failed / cancelled`；Message 和 Artifact Version 使用各自的 `completed` 状态，不能混用。
-
-Work 的需求 revision 不可变。修订、暂停、停止和推进是带幂等键、版本检查与审计的命令。关联 Conversation 不导入聊天全文、附件或文件权限；后台执行不占聊天 admission，也不伪造 user / assistant Message。
-
-Generic Work 可在 Requirement 中设置 `deliverables={schema_version:1,items:[{id,format,required,output_criterion_id,format_criterion_id}]}`。format 为 markdown/docx；每个目标绑定独立的纯 output_exists 与 check_passed criterion，required 必须一致，最多十个目标。未指定时保留旧契约。格式从 Main 的工具 schema、需求持久化、Run 冻结简报传到 Worker，工具执行检查所选格式，最终验收校验准确证据。Web「修改要求」可选择 Markdown、Word 或同时交付；未修改格式时保留完整原目标与其他条件，修改产生正常 revision 并使旧执行失效。
-
-数据库迁移 072 仅为历史需求增加可空 deliverables，不回写历史记录或 hash；新增冻结输入校验、交付目标校验与完成提交约束。每个必需目标的存在性和指定 verifier/version 的格式通过证据必须指向同一 ResultRef；不同目标不能共用该引用，不能拿 A 文件存在与 B 文件格式合并验收。Python completion policy 与数据库提交均执行配对检查，其他必需条件和原完成触发器继续独立生效。
-
-当前限制：Main 的 `accept_work` 工具 schema 只将 objective、capability_key、spec 列为 Requirement 必填项，仍可能接受 `acceptance_criteria=[]`、`deliverables=null` 的 Generic Work。提示词要求不能替代创建前的正式约束；真实模型即使看到了格式 schema，也可能省略这两个字段。此时文件发布可以成功，但没有可绑定的 criterion，服务端不会凭空登记 output_exists 或格式证据，也不会完成 Work。Tool-first 的真实委托成功与完整交付验收仍需分别核对；收紧该创建契约是尚未完成的后续工作，不能用放宽证据或完成策略替代。
-
-## 统一有限执行链
-
-Main 对明确后台/离页后继续的请求先登记 Work 并返回提交身份，不以聊天中的 HTML 或口头承诺代替；保存权限可以在接受后通过正常资源命令授予。Main 接受必需保存的 Generic Work 时校验存在 required 的 `workspace_saved` 验收条件，缺失时在幂等命令认领前拒绝不可能满足的请求。轻量后台搜索与文字整理默认使用 `generic_work` / ReAct，以 required 的 `output_exists` 条件验收；来源与排除要求放在 objective/constraints，generic spec 只接受 schema_version/reasoning_mode。普通文字不默认要求 HTML、专业研究、长期保存或用户验收。Main 的 `accept_work` 使用原始用户消息与稳定 mandate_slot 生成幂等键，重试前读取已提交委托回执。工具描述提供 Requirement 结构；组合目标使用 generic_work，有限即时 HTML 请求留在 Chat。普通问答不修改 Work，进度查询只读；明确修改走完整 Requirement 的 revise 命令，控制走 pause/resume/stop。已完成或停止的目标后续修改创建新委托。
-
-Work 快照的 `sources` 保存 `{conversation_id, source_message_id}`，来自既有 work_conversations 的组合归属；无来源的关联返回 null 消息，不制造锚点。只提供 source_message_id 时，接受命令从账户内真实消息推导会话。来源投影不复制文件授权。Web 来源消息展示权威快照任务卡片，任务详情可返回准确消息；Chat 与任务控制互不替代。
-
-### Generic 成果发布与 Workspace 保存
-
-普通 Markdown 的生成、发布、下载以 `output_exists` 验收，不默认要求保存到 Workspace。Main 的 `accept_work / revise_work` 使用默认 false 的 `workspace_save_requested`：只有用户明确要求保存，或明确保留已有保存约束时才设为 true。false 却带必需保存条件的新命令被拒绝；该标志只是 Main 写入校验，不是授权，不扩展持久 Requirement schema。直接 API/任务编辑器的完整 Requirement 仍代表显式要求。
-
-明确要求保存但未选目录时，保留必需的 `workspace_saved`，设置 `deliverable_policy.required=false` 并省略目标 ID；这表示等待补充，不表示取消保存条件。新建/修订 Generic 拒绝全零 UUID 占位目标及缺少必需保存验收项的必需保存策略，HTTP 为不可重试的 `422 workspace_save_invalid`；检查位于已提交幂等回执重放之后。
-
-接受、修订、继续和 Run admission 检查当前账户内真实目录/文件目标及 Work 自己的 `create_child`（更新已有入口为 `update_content`）授权。未确定、不可用或缺少权限时为 `awaiting_input`，reason 分别为 `workspace_save_destination_required / workspace_save_destination_unavailable / workspace_save_permission_required`；旧要求缺少必需保存验收项时为 `workspace_save_criteria_required`。不创建 Run、Execution、执行租约或模型预算预留。单个 criterion 的 evidence_types 是备选关系，混合 `output_exists / workspace_saved` 不会凭空变成强制保存。
-
-选择/修正目标通过正常 If-Match 修订创建新 revision；授予目录权限必须走显式 Work 资源命令，聊天授权与目录元数据均不复制为 Work 授权。授权命令仅重新评估这类保存前置条件等待；满足后按原计划创建去重 wakeup，暂停、其他输入等待、预算/进展保护和未决副作用不会借此解除。直接资源授权后也可显式 advance，准入再次检查。资源冻结不代替实际保存时的当前 grant、revision、lease/fence 校验；权限可能在运行中撤销，原保存与完成校验保持不变。
-
-旧 Requirement、失败 Run、完成回执和账本不改写。旧的空/占位/失效目标在下一次准入进入等待，而不是继续产生付费执行；已运行 attempt 不被此准入检查回溯取消，仍受原 fence 和当前权限约束。错误的历史保存要求须由用户审阅后通过新 revision 明确修正；不自动删除验收项、不自动重跑或提额。原命令重放仍返回原回执，等待变化通过权威查询读取。
-
-### Generic 旧验收条件的显式升级
-
-网页新建 `generic_work` 使用必需的 `output_exists` 条件；Generic 最终回执只接受 `output_exists / check_passed / workspace_saved` 的服务器证据。成功工具调用的 `operation_receipt` 不证明已发布成果。新建和修订命令拒绝写入带此旧类型的 Generic 要求，HTTP 返回不可重试的 `422 generic_acceptance_revision_required`。验证放在原命令幂等对账之后：历史已提交请求重放仍返回原回执，不悄悄转换 payload。
-
-已有要求与完成回执保持不可变，不批量改写、不重置账本、不把旧成功操作视为新成果。旧任务可继续读取；在任务编辑器中逐项审阅条件后，明确确认将 `operation_receipt` 改为 `output_exists`，再提交带原 If-Match / 幂等键的新 revision。转换保留 criterion ID、required 标记及其他类型，混合列表去重。确认绑定到当前编辑基线，新基线需要重新确认。修订仍走正常取消/收敛、revision/epoch、权限与验收链；暂停状态保留，失败 Run 与历史要求保留，completed/stopped 不提供此修订入口。完成仍须新 revision 的准确成果证据，必需保存与检查不会被删除。
-
-运维可在明确选定的业务库中以只读事务审计当前受影响的要求（只输出按状态汇总的数量，不输出目标正文）：
-
-```sql
-BEGIN READ ONLY;
-SELECT w.status, count(DISTINCT w.work_id) AS affected_works
-FROM hpagent.works w JOIN hpagent.work_requirements q
-  ON q.account_id=w.account_id AND q.work_id=w.work_id
-  AND q.revision=w.current_requirement_revision
-CROSS JOIN LATERAL jsonb_array_elements(q.acceptance_criteria) c
-WHERE q.capability_key='generic_work' AND c->'evidence_types' ? 'operation_receipt'
-GROUP BY w.status;
-COMMIT;
-```
-
-不直接 UPDATE 旧 requirement/status，也不通过 advance 或新 Run 绕过旧条件。账户所有者通过上述显式修订恢复可执行契约；已完成/停止任务保留历史，后续工作另建委托。此修复不新增 Schema Migration。共享契约夹具为 `test/fixtures/work/generic_completion.json`，由网页 builder、后端命令/HTTP 回归和生产文字闭环测试共同使用。
-
-```mermaid
+~~~mermaid
 flowchart TD
-    C[Web / QQ Main 命令] --> CHAT[chat Run]
-    C --> W[Work + requirement revision]
-    W --> WAKE[持久 wakeup / PostgreSQL 到期调度]
-    WAKE --> ADMIT[冻结输入与策略 / admission]
-    CHAT --> OUT[PostgreSQL + start_run Outbox]
-    ADMIT --> OUT
-    OUT --> L[AgentLifecycleWorkflow]
-    L --> R[reminder deterministic]
-    L --> F[research_report / artifact_html fixed workflow]
-    L --> G[chat_agent / work_agent generic agent]
-    G --> E[独立 Execution / ReAct 或 Plan-and-Execute]
-    R --> END[通用 Run 终态]
-    F --> END
-    E --> END
-    END --> P[WorkCompletionPolicy / checkpoint / continuation]
-    P --> N[notifications / deliveries / receipts]
-    P --> WAKE
-```
+    Accept["接受 / 修订 Work"] --> Requirement["当前不可变 requirement"]
+    Requirement --> Schedule["schedule / occurrence"]
+    Schedule --> Wakeup["待处理 wakeup"]
+    Accept -->|"满足条件的立即或单次委托"| Wakeup
+    Wakeup --> Admit["准入"]
+    Explicit["显式推进"] --> Admit
+    Admit --> Run["有限 Work Run"]
+    Run --> Evidence["当前 revision 的完成证据"]
+    Evidence --> Completion["WorkCompletionPolicy"]
+    Completion --> Next["下一 continuation 或终态"]
+    Next -->|"需要继续"| Wakeup
+~~~
 
-`StrategyRegistry` 选择服务端注册的 `strategy_kind / executor_key / executor_version / strategy_policy_version`，admission 固定在 Run 与 root manifest 中。没有注册的能力或版本直接拒绝，不退回无约束 Agent。
+## L3 调度与准入事务
 
-| capability | strategy_kind / executor_key | 行为 |
-| --- | --- | --- |
-| 聊天 | `generic_agent / chat_agent` | Main 上下文与 Work 管理工具。 |
-| `reminder` | `deterministic / reminder` | 持久通知入队；不调用模型，不创建 Git / 文件 / Sandbox。Run 成功后 Work 可继续等待投递回执。 |
-| `research_report` | `fixed_workflow / research_report` | 父适配器调用同一局部 Research 能力；按 Markdown/基础检查事实验收，并承担必需保存。阅读视图失败不否定研究。 |
-| `generic_work` | `generic_agent / work_agent` | Work brief + ReAct / Plan-and-Execute，不加载 Main 聊天全文或管理工具。 |
-| `artifact_build` | `fixed_workflow / artifact_html` | 显式 Artifact-build Work 通过共享 HTML 能力执行；Artifact API 默认创建有限 Chat Run。每个生产 Run 自负模型成本。 |
-
-所有外部 I/O 都在 Activity 中执行。Workflow 只编排和等待；通用资源准备使用 Execution attempt 隔离的 scratch，Git 仅在明确需要代码资源时使用。
+~~~mermaid
+sequenceDiagram
+    participant L as WorkScheduleService
+    participant E as ProcessWorkSchedules
+    participant D as DispatchDueWork
+    participant A as AdmitWorkRun
+    participant P as PostgreSQL
+    L->>E: 到期评估
+    E->>P: 事务一，提交 schedule、occurrence、wakeup
+    L->>D: 评估提交后分发
+    D->>P: 事务二，选待处理 wakeup
+    D->>A: 每个 Work 使用 savepoint
+    A->>P: 验 revision、控制代次、资源、预算与容量
+    alt 可以执行
+        A->>P: 创建 Run、协调权与 Outbox
+        D->>P: 消费 wakeup 并提交
+    else 等待、过期或失败
+        D->>P: 保留或收敛 wakeup，隔离单项错误
+    end
+~~~
 
 ## 调度、执行权与完成
 
-`work_schedules / work_schedule_occurrences / work_wakeups` 是 PostgreSQL 持久调度事实，由主 Worker 的 due loop 检查。Work 不创建 Temporal Schedule；`applied_version` 表示 PostgreSQL evaluator 已安装当前配置。Memory 指标继续使用 Temporal Schedule；旧全 Bank Reflect Schedule 已停用，归纳由 Hindsight 原生 Consolidation 完成，详见[记忆边界](capabilities.md#memory)。
+`work_schedules / work_schedule_occurrences / work_wakeups` 是 PostgreSQL 持久调度事实，由主 Worker 的 due loop 检查。Work 不创建 Temporal Schedule；`applied_version` 表示 PostgreSQL evaluator 已安装当前配置。队列与 Memory 指标调度见[Temporal 注册](execution.md#temporal-注册与兼容)。
 
 支持 immediate、带时区 offset 的 once 和 IANA 时区 daily。once 采用 catch-up；daily 历史漏触发合并为最新 occurrence，保留 `missed_from`。DST 重叠取 first fold，缺失本地时间跳过当日。旧 schedule version / requirement callback 记录跳过，不启动新 Run。
 
@@ -137,7 +82,7 @@ Work 查询补充 `progress`（策略/阈值/计数/原因）与 `daily_baseline
 
 Work 有显式 `work_input_refs`，权限以 `subject_kind=work` 管理；聊天采用 Conversation grant。Run admission 冻结候选与输入引用，使用前检查当前权限。Chat 和 Work brief 展示候选第一页最多 20 条元数据及分页指引，文件正文须 select / read；运行中新增资料在下一 Run 生效。
 
-模型发送顺序是 entitlement / tier → 规范化并校验 Provider 请求 → 冻结 Model Input Snapshot → Account UTC 日额度、累计 Work（若有）、Run 原子预留 → 真实分发 → 结算或释放。Anthropic 独立 system 字段仍计入预算。快照存在不证明请求已发出。
+模型发送资格与三层预算的提交顺序见[执行](execution.md#模型请求与费用)。
 
 新 revision、Run 重试、fallback 和 Subagent 都不重置 Work 累计预算。预算调整是显式版本化命令。`CapacityService` 用 PostgreSQL 票据限制 coordinator / model / tool / fetch 并发，轮转账户并为交互保留容量；等待不占物理执行票据。具体默认值见[配置](../reference/configuration.md)。
 
@@ -157,12 +102,6 @@ Generic Work root 观察成功的 `text/v1` 发布时，若该调用只有一个
 
 仅 Generic Work root 可执行一次不可变委派，最多三个并行分支、每分支最多两次尝试；禁止递归。分支只获得 parent 的当前授权资源子集和只读工具 manifest，有独立 Execution / transcript / attempt，费用记入同一 Run / Work。分支不能修改 Work、授权、长期文件或直接通知；root 验证结果后继续完成判断。串行 Plan-and-Execute steps 不等同 Subagent。
 
-## 部署与验证边界
+## 结果与验收范围
 
-迁移 054–058 建立上述边界；054 / 055 / 057 有开发期空业务存储检查，没有 Task / Work 双写或历史回填。旧库切换见[部署](../operations/deployment.md)，禁止修改已应用迁移 checksum 来绕过门禁。
-
-验证按[测试指南](../development/testing.md)选取领域、API、Temporal 与浏览器范围。真实模型完整工具往返、QQ 发信和持续压力需要独立验收；Research 阶段 lease 与恢复机制见[执行与恢复](execution.md)。
-
-Generic Work 最终回执优先解析原始 JSON 对象；兼容带说明文字、且末尾只有一个 `json` 代码块的显式对象。普通叙述、多个代码块和 DSML 伪工具调用均不提供验收证据；可信观察的补证规则见上文。提取后仍按原契约校验全部字段、criterion、当前 revision/fence 与持久化 typed evidence，围栏本身不构成验收证据。
-
-最终结果解释由 `work_domain.execution_result` 持有：`parse_generic_result` 只做纯解析、候选降级和大小/列表边界校验；`generic_result` 在调用方已有事务中核验 typed evidence、合并可信观察并提出完成建议。`WebRunLifecycleService.complete` 在原锁和当前操作回执校验后直接调用该领域函数，再以同一 UnitOfWork 推进 Run 与完成策略；结果解释不自行开事务或写入终态。`application.work_context` 只承担输入加载、来源路由与身份绑定，不参与结果验收。相关离线规则用例见 `test/test_work_execution_result.py`；真实事务与权限组合继续由 `test/work_domain/test_output_evidence.py` 等覆盖。
+确定性提醒、固定研究/HTML 与通用 Work 共用[有限执行](execution.md)。通用结果采用准确版本与生产身份。必需保存必须满足对应目标和持久回执。旧验收条件与通用 typed evidence 的转换沿 [Work service](../../src/application/work/service.py) 支持的显式修订路径。能力调用、成果采用和保存见[能力](capabilities.md#父侧采用与验收)，独立的用户验收和投递决议入口见 [API](../reference/api.md#work-命令与查询)。

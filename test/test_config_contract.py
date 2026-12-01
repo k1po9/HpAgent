@@ -45,8 +45,8 @@ def test_unknown_application_fields_fail_with_path_not_value(text, field, tmp_pa
     ('providers: {demo: {api_fomat: secret-value}}', 'models.providers.demo.api_fomat'),
     ('models: {chatt: [{model: secret-value}]}', 'models.models.chatt'),
     ('tool_rag: {top_kk: secret-value}', 'models.tool_rag.top_kk'),
-    ('mcp: {autoconnect: secret-value}', 'models.mcp.autoconnect'),
-    ('skills: {enable: secret-value}', 'models.skills.enable'),
+    ('mcp: {autoconnect: secret-value}', 'models.mcp'),
+    ('skills: {enable: secret-value}', 'models.skills'),
     ('rerank: {timout: secret-value}', 'models.rerank.timout'),
 ])
 def test_unknown_model_settings_fail_with_path_not_value(text, field, tmp_path):
@@ -154,7 +154,9 @@ async def test_existing_yaml_tool_limit_reaches_selection_without_rerank_overrid
 
     class ToolSandbox:
         async def select_tools(self, query, limit):
-            return [{'name': f'tool-{index}'} for index in range(limit)], {}
+            from sandbox.tools.routing.models import ToolSelectionResult
+
+            return ToolSelectionResult(tuple({'name': f'tool-{index}'} for index in range(limit)), {})
 
     manager = SimpleNamespace(get_sandbox_for_execution=lambda _: ToolSandbox())
     shared = build_shared_agent_services(
@@ -165,7 +167,7 @@ async def test_existing_yaml_tool_limit_reaches_selection_without_rerank_overrid
     selected = await shared.action_runtime.select_tools(
         user_content='query', resource_key='scratch', execution_id='execution',
     )
-    assert len(selected) == expected
+    assert len(selected.tool_schemas) == expected
 
 
 def test_nested_model_form_keeps_its_existing_precedence(tmp_path, caplog):

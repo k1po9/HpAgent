@@ -1,4 +1,8 @@
-# 开发环境搭建
+# 本地开发与启动
+
+## 运行方式
+
+Compose 可启动完整开发栈。仅在宿主运行 lint、pytest 或 Vite 时安装对应依赖。端口与账号配置按 [Compose](../../docker-compose.yaml) 和 [环境模板](../../.env.example)确认。
 
 ## 依赖
 
@@ -21,7 +25,7 @@ python3 -m venv .venv
 
 通用 Agent 的 Research/HTML 交付复用主 Worker：`compose_durable_runtime` 注入共享 Web Retriever，默认 legacy 搜索由 `research.searxng_url` 指定 SearXNG 地址，SearXNG 需允许 JSON 查询；可显式切换 DeepSeek Search。共享 Local Fetch 不提供代理或 Playwright 回退。GitHub/RSS 按 source_strategy 启用；preferred_domains 只是偏好，不是网络白名单。父决策、Research synthesis 与 HTML generator 经同一 ResourcePool，后两者默认使用 chat 路由；确认模型用途时需核对实际 models 配置与回退链，不能只看 selector 名称。
 
-Worker 的文件能力需显式启用 `WEB_FILE_UPLOAD_ENABLED` 并配置 `FILE_STORE_ROOT`、`FILE_RUN_ROOT` 和 `WORKER_DATABASE_URL`，才能注入输出 publisher 并发现 Research/HTML/文字发布能力；API 也需开启 `WEB_FILE_UPLOAD_ENABLED`。API 与 Worker 必须使用相同文件存储及完整迁移链，Worker 注册 ResearchCapabilityWorkflow、HtmlCapabilityWorkflow、TextCapabilityWorkflow 和相应 Activity。普通 Markdown 发布只需文件 publisher，不要求转换服务、HTML 或 Workspace 目录授权。配置说明和离线/夹具接线测试均不证明生产搜索、模型可用或自主决策通过。
+Worker 的文件能力需显式启用 `FILE_CAPABILITY_ENABLED` 并配置 `FILE_STORE_ROOT`、`FILE_RUN_ROOT` 和 `WORKER_DATABASE_URL`，才能注入输出 publisher 并发现 Research/HTML/文字发布能力；API 也需开启 `FILE_CAPABILITY_ENABLED`。转换与 shell 分别使用 `FILE_TRANSFORM_ENABLED`、`FILE_SHELL_ENABLED`；旧 `WEB_FILE_*` 输入仅作带弃用提示的兼容回退，规范变量优先且显式空值报错。API 与 Worker 必须使用相同文件存储及完整迁移链，Worker 注册 ResearchCapabilityWorkflow、HtmlCapabilityWorkflow、TextCapabilityWorkflow 和相应 Activity。普通 Markdown 发布只需文件 publisher，不要求转换服务、HTML 或 Workspace 目录授权。配置说明和离线/夹具接线测试均不证明生产搜索、模型可用或自主决策通过。
 
 ## 首次启动
 
@@ -55,8 +59,9 @@ Vite 监听 <http://127.0.0.1:5173>，并根据 `web/vite.config.ts` 代理 API�
 docker compose --profile tools up -d temporal-web  # http://127.0.0.1:8088
 # 先按部署文档生成配置，选择 bot，核验镜像；启动后由本人完成协议确认/扫码。
 docker compose --profile qq up -d snowluma
-./scripts/dev/mcp.sh
 ```
+
+主 Worker 按 [MCP 配置](../reference/configuration.md#mcp)连接远程服务。可以在启动 Worker 前用检活脚本核对端点和工具白名单。
 
 开发时使用 `./scripts/operations/logs.sh` 查看日志；使用 `docker compose --profile web down` 停止服务。
 
@@ -66,8 +71,8 @@ docker compose --profile qq up -d snowluma
 
 现有私有 `.env` 需手动补入 `.env.example` 中新增的 `WEB_RETRIEVAL_SEARCH_PROVIDER`、`WEB_RETRIEVAL_FETCH_PROVIDER`、`DEEPSEEK_API_SEARCH_FETCH`。变量语义、独立密钥与容器生效方式见[配置参考](../reference/configuration.md#web-retriever-与-research)。
 
-Web Retriever v1 已冻结，模块设计与边界见[设计总结](../architecture/capabilities.md#web-retriever-v1-设计总结)。Worker 读取 `WEB_RETRIEVAL_SEARCH_PROVIDER=legacy|deepseek`、`WEB_RETRIEVAL_FETCH_PROVIDER=local|deepseek` 和既有密钥 `DEEPSEEK_API_SEARCH_FETCH`；由入口/容器注入，底层不加载 dotenv。默认 legacy/local，新环境推荐 DeepSeek Search + Local Fetch；缺少所选供应商或密钥时启动失败，不隐式切换。
+Web Retriever v1 已冻结，模块设计与边界见[设计总结](../architecture/capabilities.md#专业实现)。Worker 读取 `WEB_RETRIEVAL_SEARCH_PROVIDER=legacy|deepseek`、`WEB_RETRIEVAL_FETCH_PROVIDER=local|deepseek` 和既有密钥 `DEEPSEEK_API_SEARCH_FETCH`；由入口/容器注入，底层不加载 dotenv。默认 legacy/local，新环境推荐 DeepSeek Search + Local Fetch；缺少所选供应商或密钥时启动失败，不隐式切换。
 
 Main 使用 web_search/web_fetch，provider=auto 读取配置，quick/standard 控制大小；本地默认 Text，进程内 `FetchRequest(format="markdown")` 可显式选择 Markdown v3。DeepSeek Fetch 仅支持 Markdown 且最终 URL 未知，严格来源 Research 保持 local。共享本地抓取需要公网直连，不提供代理或浏览器回退。配置修改与部署生效分别处理。
 
-包含 Tool-first / 交付格式变更的版本上线前须先核对迁移链至 072、API 与主 Worker 的源码/镜像及 `config/prompts/agents.yaml`、`config/agent_tools.yaml` 指纹一致，确认 text/v1 支持 format 与两个 file.format verifier。新 Main Run 的快照需含 tool_first_v1；旧 Run/Requirement 按原冻结契约执行。只替换源码而未重启进程不能证明加载新实现；本地离线测试与隔离集成不代表生产部署或真实模型已验收。
+包含 Tool-first / 交付格式变更的版本上线前须先核对完整迁移链与校验和、API 与主 Worker 的源码/镜像及 `config/prompts/agents.yaml`、`config/tools/`、`config/mcp/servers.yaml` 指纹一致，确认 text/v1 支持 format 与两个 file.format verifier。新 Main Run 的快照需含 tool_first_v1；旧 Run/Requirement 按原冻结契约执行。只替换源码而未重启进程不能证明加载新实现；本地离线测试与隔离集成不代表生产部署或真实模型已验收。

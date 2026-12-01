@@ -1,5 +1,10 @@
 # 配置参考
 
+修改配置时先定位读取方。Worker 从 [AppConfig](../../src/orchestration/config.py)装载 YAML，再应用支持的环境变量覆盖。[WebApiSettings](../../src/web_api/config.py)读取 API 自己的环境，各自验证必需值。共享文件开关由[file_capability_config](../../src/workspace/file_capability_config.py)处理。Compose 插值与容器内应用读取属于两步。
+
+- 跨进程的运行方式见[部署启动前检查](../operations/deployment.md#启动前检查)。
+- 工具架构、长期记忆和模型实际用途分别见[工具](../architecture/tools.md)、[记忆](../architecture/memory.md)与[模型分工](model-routing.md)。
+
 ## Agent 工具分配
 
 `config/config.yaml` 的 `agent.default_timezone` 指定 Agent 时间上下文的默认 IANA 时区，默认
@@ -13,17 +18,28 @@ Main（Web / QQ）、Generic Work 和子执行在共享 Context Activity 中注�
 `Asia/Shanghai` 实时时钟，作为调用时刻信息，不替换解释相对时间的固定执行／消息基准；
 Research 的冻结提示词保持原值，时钟作为独立 system 消息发送。修改配置后需重启相关 Worker 才会用于新上下文。
 
-[config/agent_tools.yaml](../../config/agent_tools.yaml) 是实际执行的工具分配配置；[config/prompts/agents.yaml](../../config/prompts/agents.yaml) 保存对应中文角色与阶段提示词。两者均按仓库 `src/` 或主 Worker 平铺目录布局定位应用根目录，进程首次读取后缓存；修改后需重启相关 Worker，不热更新已有模型快照和上下文。
+主 Worker 启动时统一读取下表配置，关闭工具向量检索时也会校验。策略在进程内缓存，修改后重启相关 Worker 生效。已有模型快照与工具回执保留原样。
 
-- `groups` 定义工具用途、准确 `tools` 名称或动态 `category`（`mcp` / `skill`），每个工具或动态类别只属于一个组。所有原生工具须有归属；拼写错误、未知角色/工具/组、重复 YAML 键及不支持的授予方式直接报错，不回退到宽松策略。
-- `roles.<角色>.groups` 决定该角色允许的工具组。关闭某角色的研究能力，可从该角色列表移除 `research`，仍保留组定义供其他角色使用；关闭代码写入同理移除 `code_write`，Shell 需另外移除 `shell`。分配不会创建实现或跳过服务、渠道、文件范围、预算与审批检查。
-- `exposure=existing` 保留工具原有常驻、文件入口或按需检索规则；`always` 改为满足运行条件后常驻；`semantic` 改为按需检索。检索总上限仍生效，常驻/入口工具过多时报配置错误。复杂能力、联网、结果管理和委派属于根执行追加工具，只支持 `always`，通过移除角色的组来关闭。
-- Main 与 Worker 的 `grant=configured` 从配置组取工具，但不能越过服务端角色边界：Main 不获得后台分支委派或 Work 专用文字发布，Worker 不获得 Work 管理；只读子 agent 使用 `parent_read_only_subset`，不能改成自行授予全部工具。父侧填写的分支工具仍须通过服务器核验，文件/目录引用不等于授权。
-- Research 合成、HTML 生成、规划、评估、工具摘要和记忆查询改写模型固定为 `grant=none`、空工具组；它们使用固定服务端流程，不因配置存在而变成工具循环 agent。MCP/Skill 工具不能以原生或专用工具的同名名称跨类别取得分配。
+| 配置 | 字段与取值 |
+| --- | --- |
+| [Native](../../config/tools/native.yaml) | `tools.<内置工具名>.enabled` 为必填布尔值。每个注册的内置工具恰有一项；工具描述、参数和实现由代码提供。 |
+| [MCP 工具](../../config/tools/mcp.yaml) | 顶层 `enabled` 与 `tools` 必填。每个条目必填 `enabled`、`server`、`remote_name`，可选 `hint`、`enrich`、`side_effect_class`、`idempotency_key_argument`。 |
+| [Skill](../../config/tools/skills.yaml) | 顶层 `enabled`、`root`、`skills` 必填。每项填 `enabled` 和相对于 `root` 的 `path`；`root` 相对于项目根。 |
+| [Rules](../../config/tools/rules.yaml) | `groups.<组名>` 的 `description`、`tools`、`exposure` 必填。每个角色填写 `description`、`groups`、`grant`。组可以混合工具来源，每个 ID 恰好出现一次。 |
 
-配置减少权限后，新的工具使用按当前分配检查；已提交的工具回执不会重新执行，已登记的复杂能力实例按原不可变契约恢复，不因配置变化重新发送模型请求。修改提示词时对照组用途和角色列表；真正发给模型的本轮工具清单还受服务和检索限制，不能把允许列表理解成始终可用。
+开关使用 YAML 布尔值 `true` 或 `false`。这些文件没有版本字段；未知键、重复键、跨来源重复 ID、未归组的工具、未知工具、角色或组均会使配置加载失败。工具 ID 为 1–64 位 ASCII 字母、数字、下划线或连字符。仓库默认启用 [MCP 白名单](../../config/tools/mcp.yaml)，默认关闭 Skill。启用或关闭现有工具只需修改工具来源的配置；首次声明一个新 ID 时还需在 Rules 指定归属组。
 
-首次上线的取值决定集中在[配置确认表](../operations/first-release-configuration.md)，Compose 可插值的全部变量集中在[.env.example](../../.env.example)。本页维护各配置入口的语义。
+Skill 项路径支持 `<name>.yaml` 和 `<name>/SKILL.md`，ID 用 `skill__` 加文件名或目录名（连字符换成下划线）。YAML 的 `name` 须与文件名一致，Markdown 的 frontmatter `name` 须与目录名一致。Worker 只读取全局和单项均开启的文件；缺失或无效文件会报告配置错误。原生 YAML 的 `type: instruction` 或无 `pipeline` 字段的 `SKILL.md` 可进入目录。
+
+- `roles.<角色>.groups` 决定角色可用组。Main 与 Worker 使用 `grant: configured`，Subagent 使用 `parent_read_only_subset`，固定流程角色使用 `none` 和空组。Main 不获得后台委派和 Work 专用文字发布，Generic Work 不获得 Work 管理或 Main 终结动作。Subagent 还须获得父级实际清单授权，且工具具有可信只读分类。
+- `exposure: existing` 保留工具原有常驻、文件入口和按需选择规则。`always` 使满足运行条件的工具常驻，`semantic` 使用按需选择。根执行追加工具的组使用 `always`。角色允许后仍需满足服务、渠道、文件、分支、预算和本轮选择条件。
+- 关闭 `respond_directly`，或收回 Main 的 `main_response` 组后，使用 `tool_first_v1` 的 Main Run 会在发模型请求前报工具策略拒绝。该协议需要可信回答回执来提交终态。
+
+在仓库根执行 `python scripts/check/tool-permission-matrix.py` 查看 Markdown 权限矩阵。矩阵使用实际配置和内置目录，展示 Web Main、QQ Main、Generic Work、Subagent 的开关、角色、渠道和父级授权条件。MCP 是否公布工具和 Skill 是否成功加载以 Worker 启动结果为准。
+
+新工具操作按当前配置授权。已提交回执可复用。关闭专业能力后，模型与固定父流程的新调用准入均拒绝；已登记的调用保留原有恢复契约，Temporal 仍登记恢复所需的 Workflow 与 Activity。工具提示词单独维护。[角色提示词](../../config/prompts/agents.yaml)
+
+上线前的取值检查归[部署指南](../operations/deployment.md#启动前检查)，Compose 可插值的全部变量集中在[.env.example](../../.env.example)。本页维护各配置入口的语义。
 
 Worker 的已支持环境覆盖在 `config/config.yaml` 之后应用；并非任意环境变量都会覆盖同名 YAML。
 主 Worker 入口读取项目 `.env`，已有进程环境优先；API 和 Document Worker 直接读取进程环境。
@@ -99,8 +115,7 @@ scope 与 Operation，不重算候选或重做已提交阶段；响应未知时�
 
 未来发布前须保证所有执行端已支持新描述，避免混用不识别它的旧 Worker；回退旧二进制
 不能剥除策略或降级持久事实，应先停止新写入并处理/保留新版本执行。此约束不触发自动部署。
-本批保持现有 Workflow 输入 schema、队列、ID 与命令图；HTML 大小策略、全部记忆/工具检索
-策略和跨模型调用的路由固定仍不属于本批 admission 冻结范围。
+Workflow 输入 schema、队列、ID 与命令图保持兼容。HTML 大小、记忆与工具检索配置仍由各自的运行入口读取。不同模型请求的路由分别冻结。
 
 ### 配置来源、缺省与兼容
 
@@ -180,9 +195,9 @@ Python 配置类型是常规缺省来源；`config/config.yaml` 保存显式部�
 | `WORKSPACE_ROOT` | 否 | `.data/workspace` | Worker | Git 代码工作区根；不是长期文件目录。 |
 | `WORKSPACE_ISOLATION_MODE` | 否 | `single_process_account_lock` | Worker | 可选 Git 工作区并发模式；通用 Execution scratch 不依赖 Account Git 锁。 |
 | `AGENT_EXECUTION_LEASE_TTL_SECONDS` | 否 | `900` | Worker | 主执行路径的 Execution attempt Lease 配置；Research stage 默认租约另见恢复限制。 |
-| `WEB_FILE_UPLOAD_ENABLED` | 否 | Python `false`；Compose `true` | API/Worker | Upload 与不可变成果 publisher 开关；Research/HTML/普通 Markdown 交付都需要 publisher。 |
-| `WEB_FILE_TRANSFORM_ENABLED` | 否 | Python `false`；Compose `true` | API/Worker | 文件格式转换开关；普通 Markdown 发布不要求开启转换。 |
-| `WEB_FILE_SHELL_ENABLED` | 否 | `false` | API/Worker | File Shell 能力开关。 |
+| `FILE_CAPABILITY_ENABLED` | 否 | Python `false`；Compose `true` | API/Worker | Upload 与不可变成果 publisher 开关；Research/HTML/普通 Markdown 交付都需要 publisher。 |
+| `FILE_TRANSFORM_ENABLED` | 否 | Python `false`；Compose `true` | API/Worker | 文件格式转换开关；普通 Markdown 发布不要求开启转换。 |
+| `FILE_SHELL_ENABLED` | 否 | `false` | API/Worker | File Shell 能力开关。 |
 | `FILE_STORE_ROOT` / `FILE_RUN_ROOT` / `DOCUMENT_RUN_ROOT` | Compose 管理 | Volume 路径 | File/Document | 长期文件字节与隔离执行目录；目录/授权/修订在 PostgreSQL。 |
 | `FILE_MAX_BYTES` | 否 | Python `134217728`；Compose `33554432` | File | 单文件大小上限。 |
 | `FILE_DIRECT_READ_MAX_BYTES` | 否 | `1048576` | File | Direct Read 阈值。 |
@@ -198,6 +213,19 @@ Python 配置类型是常规缺省来源；`config/config.yaml` 保存显式部�
 | `LOG_DIR` | 否 | `.data/logs` | Python Service | Structured Log 目录。 |
 | `WEB_GATEWAY_PORT` | 否 | `80` | Gateway | 对外 Host Port。 |
 | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | 否 | 空/本地服务列表 | Build/Runtime | Proxy 路由。 |
+
+文件能力是 API/Worker 共用的全局开关：规范内部字段为 `file_capability_enabled`、
+`file_transform_enabled`、`file_shell_enabled`。旧环境变量 `WEB_FILE_UPLOAD_ENABLED`、
+`WEB_FILE_TRANSFORM_ENABLED`、`WEB_FILE_SHELL_ENABLED` 仅作兼容并输出弃用提示。
+按键是否提供选择来源：规范变量已提供时始终优先（包括显式 `false`）；仅未提供时回退旧变量。
+选中值严格接受 `true`/`false`（忽略大小写与首尾空白）；空串、纯空白或非法值报错，不回退。
+两者均未提供时保持表中 Python/Compose 默认，Beta 强制 `FILE_SHELL_ENABLED=false`。
+Compose 保留显式空值并传递已提供的旧入口，冲突时提示规范值优先，不记录环境值。
+
+`FileCapabilityConfig` 的 `upload_enabled`/`transform_enabled`/`shell_enabled` 和
+`WebApiSettings` 的 `web_file_upload_enabled`/`web_file_transform_enabled`/`web_file_shell_enabled`
+保留构造关键字和读取兼容，输出弃用提示；内部仅保存一份规范真值。构造时未提供与 `False`
+区分，新旧参数并存时规范参数优先。API `capabilities.file_upload`/`file_transform` JSON 键保持兼容。
 
 `.env.example` 是部署模板。Source Settings 还提供 SSE Buffer、Outbox Recovery、Cleanup Interval 和 Budget Policy 等调优变量；没有运维证据时应保留代码默认值。
 
@@ -237,7 +265,7 @@ API 不再透传无人消费的文件直读/清理变量；Document Worker 使�
 
 完整的用途、供应商、变量、调用位置和脱敏检查见[模型分工表](model-routing.md)。Research报告与HTML成果共用chat，长期记忆是独立的Hindsight配置，reasoning不自动被业务选用。
 
-`config/models.yaml` 定义 Provider，以及 `fast`、`chat`、`embedding`、`image`、`reasoning` 的有序 Model Chain 和一个 Reranker。Provider Entry 包含 API Format 和环境变量引用，凭据只保存在 `.env`。同一文件还声明 Tool Retrieval、MCP Config Path 和 Skill Path；旧 Surface Override 不参与正式调用。
+`config/models.yaml` 定义 Provider，以及 `fast`、`chat`、`embedding`、`image`、`reasoning` 的有序 Model Chain 和一个 Reranker。Provider Entry 包含 API Format 和环境变量引用，凭据只保存在 `.env`。同一文件还声明工具向量检索和重排配置；旧 Surface Override 不参与正式调用。
 
 模型 YAML 条目接受非空文本 `access_tier`，省略时仍为 `standard`；该字段进入已有
 ModelEndpoint / CredentialManager / ResourcePool 权限校验，不放入供应商 `extra_body`。
@@ -252,7 +280,20 @@ ModelEndpoint / CredentialManager / ResourcePool 权限校验，不放入供应�
 
 ## MCP
 
-`config/mcp/servers.yaml` 声明 MCP Process/Endpoint 与环境变量引用。使用 `python scripts/check/mcp-health.py` 验证语法和初始化。
+[Server 配置](../../config/mcp/servers.yaml) 的顶层为 `servers`，每项必填布尔值 `enabled`。连接字段如下。
+
+| 字段 | 取值 |
+| --- | --- |
+| `transport` | `http`（默认，对应 Streamable HTTP）、`sse` 或 `stdio`。以 `/sse` 结尾的 URL 保留自动识别。 |
+| `url`、`headers` | HTTP/SSE 必填 `url`，`headers` 默认空映射。 |
+| `command`、`args`、`env`、`cwd` | stdio 必填 `command`，`args` 默认空列表，`env` 默认空映射并叠加进程环境，`cwd` 默认项目根。 |
+| `request_timeout`、`session_ttl` | 默认分别为 60 秒和 1500 秒，TTL 用于 HTTP/SSE。 |
+| `description`、`required`、`result_transform` | 描述可省略，`required` 默认 `false`，为 `true` 时给白名单内工具提供原有常驻规则，仍受 Rules 的 exposure 控制。`result_transform` 可选 `extract_content`，默认无变换。 |
+| `truncate_limit` | 可选正整数，默认空。保留配置值，MCP Adapter 当前未按该值截断结果。 |
+
+连接文本可以引用进程环境中的 `${NAME}`，凭据放在环境里。全局和 Server 均启用才建立连接。工具还须单独启用并被该 Server 的 `tools/list` 公布，实际调用使用 `remote_name`。新增 Server 时依次配置连接、声明工具并在 Rules 归组。副作用类别为 `read_only`、`idempotent_write` 或 `non_idempotent_write`。省略类别时工具执行保持原有的未知副作用拒绝规则；需要供应商幂等键的工具用 `idempotency_key_argument` 指定请求参数。
+
+`python scripts/check/mcp-health.py --include-disabled` 校验配置并依开关探测。对启用的服务执行初始化与 `tools/list`，报告公布的远端名、匹配的白名单 ID 和未公布的启用项。连接失败或缺少启用项会在 Worker 标记来源不完整，其他服务继续初始化。
 
 ## Web Retriever 与 Research
 
@@ -321,7 +362,7 @@ Provider serializer 标识为 `hpagent-provider-request-v2`，OpenAI tool calls 
 `hindsight.recall_enabled` 默认 `false`；`HINDSIGHT_RECALL_ENABLED=true/false`
 可覆盖它，其他值拒绝启动。关闭 Recall 不停发可靠异步 Retain，也不关闭治理 API。
 Compose 显式传入该环境变量，默认仍为 false；改环境后须重建对应应用容器。
-本期目标锁定 1.1.0。先按[部署步骤](../operations/deployment.md#记忆核心空库启用)
+仓库 Compose 使用 Hindsight 1.1.0。先按[部署步骤](../operations/deployment.md#记忆核心空库启用)
 核验空目标、停旧发送者和在途请求，再显式开放。配置开关不代替切换验收，也不迁移、删除或授权旧数据。
 
 
@@ -419,3 +460,23 @@ Web/计算 Worker 可保持空。当前仅支持一个拥有 QQ 连接和投递�
 图片段仅保留可下载的 HTTP(S) 来源到消息 origin 的 `metadata.image_urls`，
 本地文件名或宿主路径不会成为下载地址。图片消息入站、来源可读取和视觉模型理解是三个独立检查；
 固定回复不能证明已识别图片内容。签名图片 URL 可能过期，不应写入诊断日志或验收记录。
+
+## QQ GroupContext V2 参数
+
+`config/config.yaml` 的 `redis` 节可覆盖下列字段；均须为正数，字节上限至少 1024。`REDIS_URL` 仍只覆盖连接地址。
+
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `group_context_window` | 80 | Redis 原始候选条数 |
+| `group_context_ttl` | 86400 | 闲置 TTL 与 seen 保留时间上界（秒） |
+| `group_context_seen_limit` | 4096 | 去重 ID 数量上限，至少为候选条数 |
+| `group_context_max_message_bytes` | 8192 | 单条缓存 JSON 字节上限 |
+| `group_context_timeout_seconds` | 0.25 | 入站 append+read 总预算，以及缓存操作/连接/socket 超时 |
+| `group_context_max_age_minutes` | 60 | 模型背景候选最大年龄 |
+| `group_context_max_messages` | 20 | 最多注入条数 |
+| `group_context_token_budget` | 4000 | 完整群背景的估算 Token 上限 |
+| `group_context_message_tokens` | 512 | QQ Redis 写入与选择共用的单条前缀估算 Token 上限（含 ` ...`）；不限制 PG/Web 原文 |
+
+GroupContext 拒绝未知配置字段。仅初次 Ingress 冻结使用当前参数，Durable Retry 不按新参数重选 Redis。群背景 status、候选/选中条数、Token 和降级原因保留在 origin 快照及后端选择日志，不作为 LLM 输入。语义和已知限制见[群聊上下文契约](../architecture/web-ui.md#qq-群聊短期上下文)。
+
+`config/models.yaml` 每个模型条目的 `input_token_limit` 可设置规范化请求的估算输入上限，默认 240000。该限制包含工具 schema 与 OpenAI/Anthropic 工具调用参数；超限在请求快照和预算预留前拒绝，不能通过 fallback 绕过。每个 Provider 的真实容量及输出预留应由运维配置匹配，此处不自动探测模型窗口。

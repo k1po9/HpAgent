@@ -1,5 +1,7 @@
 # 脚本入口
 
+文档和代码入口见[文档导航](../docs/README.md)。部署、日常日志排障和恢复分别见[部署](../docs/operations/deployment.md)、[运行手册](../docs/operations/runbook.md)和[备份恢复](../docs/operations/backup-restore.md)。
+
 从仓库根目录按下表执行；Shell 入口自行定位仓库，不依赖调用者 cwd。Python 工具使用已安装 `requirements-dev.txt` 的解释器；有源码导入的实验/专项验收加 `PYTHONPATH=src`。先读 `--help`。除内部工具外，参数错误返回非零；执行失败不得视为验收通过。日志、身份、模型、网络和备份输出可能含敏感内容，保存到受限位置。
 
 ## 常用入口与副作用
@@ -28,9 +30,9 @@
 | `psql "$APP_DATABASE_URL" -v ON_ERROR_STOP=1 -v run_id=UUID -f scripts/check/queued-run-diagnostic.sql` | psql、目标库只读权限 | 只读Run/Outbox/Workflow分发状态，stdout诊断行；不重试或解锁业务。SQL是内部查询，无CLI。 |
 | `python3 scripts/check/model-map.py --env-file .env --beta` | Docker Compose、PyYAML；指定私有.env，--beta合并Beta overlay | 仅解析配置并输出脱敏用途/模型/凭据存在状态；不启动容器、不调用模型。错误不回显原始配置。详见[模型分工](../docs/reference/model-routing.md)。 |
 | `python scripts/check/models.py --help` / `bash scripts/check/models-compose.sh --help` | 模型配置与Provider凭据；后者需Docker，`--build`会构建，`--direct/--stream/-n/-c`见帮助 | **实际请求模型并产生费用**；stdout延迟/错误。只能对获准Provider运行，非法次数/类别/模式在读取凭据前失败；任一样本失败则非零退出，统计口径不变，不是业务链验收。 |
-| `python scripts/check/mcp-health.py --help` | MCP配置、依赖；`--server/--timeout/--json/--strict-security` | 连接外部MCP并查询工具元数据，不执行工具调用；stdout报告，安全/连接失败依选项非零。 |
+| `python scripts/check/tool-permission-matrix.py` | 已安装开发依赖；从仓库读取工具策略 | 输出 Web Main、QQ Main、Generic Work 和 Subagent 内置工具权限矩阵，可重定向至 Markdown 文件。离线运行。 |
+| `python scripts/check/mcp-health.py --help` | MCP Server 与工具白名单配置、依赖；`--server/--include-disabled/--timeout/--json/--strict-security` | 校验配置。仅对全局及 Server 均启用的连接执行 initialize 和 tools/list，对照工具 ID 报告缺失的启用项；配置、连接或白名单缺失按退出码报告。 |
 | `python scripts/check/qq-connectivity.py --help` | QQ官方凭据；沙箱开关`QQ_OFFICIAL_SANDBOX` | **请求官方token/gateway并等待WebSocket事件**；不作为离线测试。不输出/公开诊断中的凭据；连接失败非零。 |
-| `bash scripts/dev/mcp.sh --help` | 项目venv与本地MCP依赖；`start/--status/--stop` | 启停本地服务、写`.data/mcp.pids`；只有status只读。开发辅助，不用于生产管理。 |
 | `bash scripts/dev/reset.sh --help` | Docker/Temporal/本地进程权限；选项见帮助 | **可终止进程/Workflow或删除本地数据**；无参数也会执行重置。仅用于可丢弃开发环境。 |
 | `make agent-benchmark-check` / `make agent-benchmark-run` | 项目Python依赖、独立实验环境；`PYTHON`可覆盖；`BENCHMARK_OUTPUT_DIR`可覆盖结果路径 | check探测环境，run调用真实模型并写实验记录。结果默认`artifacts/benchmark-runs/agent_strategy`（忽略）；运行配置还用`.data/benchmarks`。实验口径和输入见下方索引。 |
 | `PYTHONPATH=src python scripts/benchmarks/temporal/temporal_recovery_benchmark.py --help` | 专用Temporal namespace、Worker进程harness；参数见帮助 | SIGKILL实验子进程，写SQLite/标记/逐条与汇总；默认`artifacts/benchmark-runs/temporal/workflow_worker`。不应接入业务namespace。 |
@@ -40,6 +42,8 @@
 | `PYTHONPATH=src python scripts/acceptance/workspace_scale.py --help` | 显式三角色DSN、`FILE_STORE_ROOT/RUN_SCOPE_ROOT`；依赖以requirements为准 | 大规模写入PG与File Store，输出发现/物化规模指标；仅一次性专项隔离验收，不用于共享数据。 |
 
 ## 内部辅助与维护位置
+
+S7-1 在专用 checkout 中运行。冻结批次前，将该 checkout 的 `config/tools/mcp.yaml` 和 `config/tools/skills.yaml` 顶层 `enabled` 设为 `false`。准备批次时会复验这两个开关。
 
 `PYTHONPATH=src python scripts/operations/memory-bank-initialize.py --senders-stopped
 --config config/hindsight.pgroonga.yaml` 用显式 `WORKER_DATABASE_URL` / `HINDSIGHT_URL`
@@ -95,7 +99,7 @@ PG16/扩展版本、完整索引表达式和参数、有效性、Bank 开关及�
 
 `PYTHONPATH=src python scripts/experiments/web_retrieval_compare.py --execute --output /absolute/new/result-dir`
 
-对照 legacy/DeepSeek Search 和固定官方 URL 的 Local/DeepSeek Fetch，不访问业务库或模型，不启动服务。`--searxng-url` 指定搜索入口，默认 `http://127.0.0.1:8085`；结果写仓库外新目录。模块设计见[Web Retriever v1](../docs/architecture/capabilities.md#web-retriever-v1-设计总结)。
+对照 legacy/DeepSeek Search 和固定官方 URL 的 Local/DeepSeek Fetch，不访问业务库或模型，不启动服务。`--searxng-url` 指定搜索入口，默认 `http://127.0.0.1:8085`；结果写仓库外新目录。模块设计见[Web Retriever v1](../docs/architecture/capabilities.md#专业实现)。
 
 **会产生检索费用**：每轮最多 9 次 DeepSeek 尝试，无自动重试；仅使用既有 `DEEPSEEK_API_SEARCH_FETCH`。脚本内 `LEDGER` 指定的累计账本必须已存在且有效，每次尝试发送前加锁落盘，失败/未知也永久占额，累计上限 1,000；不得删除、重置或替换历史来恢复名额。401/402/403 停止后续 DeepSeek 请求。实验账本不替代产品 Run/Work 预算；脚本完成不代表 Research 报告通过。
 
@@ -162,7 +166,7 @@ trace 导出。`summarize --results /absolute/results.jsonl --output /absolute/m
 
 PGroonga 治理恢复的合成辅助入口是
 `test/fixtures/hindsight-pgroonga/recovery_app.py --help`、`recovery_db.py` 与
-`recovery.compose.yaml`，实际资源和验证参数见[测试指南](../docs/development/testing.md#hindsight-版本与隔离契约)。
+`recovery.compose.yaml`，实际资源和验证参数见[测试指南](../docs/development/testing.md#工具记忆与渠道选测)。
 这些辅助程序只接受显式隔离数据库/服务，不是业务迁移或切换工具；原始备份必须在仓库外受限位置。
 有切换后写入时，用已停止发送者的当前应用/记忆完整快照恢复，不丢弃纠错、删除和撤权增量。
 

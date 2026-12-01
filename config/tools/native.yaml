@@ -1,0 +1,207 @@
+# 内置工具开关。工具归组及角色授权见 rules.yaml。
+tools:
+  # ── 持续委托管理 ──
+  # 登记一项持续委托并返回任务编号。
+  accept_work:
+    enabled: true
+
+  # 列出本账号的任务摘要。
+  list_works:
+    enabled: true
+
+  # 查看指定任务的状态和内容。
+  get_work:
+    enabled: true
+
+  # 修改委托要求并生成新版本。
+  revise_work:
+    enabled: true
+
+  # 暂停、恢复或停止指定任务。
+  control_work:
+    enabled: true
+
+  # 推进或重试已有任务。
+  advance_work:
+    enabled: true
+
+  # 将已有任务关联到当前对话。
+  link_work:
+    enabled: true
+
+  # ── 查找本次运行的文件 ──
+  # 列出本次运行可选的文件。
+  list_run_candidates:
+    enabled: true
+
+  # 选定获准的文件版本供本次运行使用。
+  select_run_candidate:
+    enabled: true
+
+  # ── 读取与分析文件 ──
+  # 读取文件的有界文本视图。
+  read_file:
+    enabled: true
+
+  # 查看 PDF 页数和基本信息。
+  inspect_pdf:
+    enabled: true
+
+  # 读取指定页码范围内的 PDF 文本。
+  read_pdf_pages:
+    enabled: true
+
+  # 提取指定 PDF 页中的表格。
+  extract_pdf_tables:
+    enabled: true
+
+  # 查看 Word 文档的段落、标题和表格结构。
+  inspect_docx:
+    enabled: true
+
+  # 按范围读取 Word 文档的段落。
+  read_docx_paragraphs:
+    enabled: true
+
+  # 读取 Word 文档中的指定表格。
+  extract_docx_tables:
+    enabled: true
+
+  # 列出 Excel 工作簿中的工作表。
+  inspect_workbook:
+    enabled: true
+
+  # 读取指定工作表的行列范围。
+  read_sheet_range:
+    enabled: true
+
+  # 查看 PowerPoint 文稿的幻灯片数量。
+  inspect_presentation:
+    enabled: true
+
+  # 读取指定幻灯片上的文字。
+  read_slide:
+    enabled: true
+
+  # 查看输入文件的大小、编码和首尾样例。
+  inspect_file:
+    enabled: true
+
+  # 在输入文件中查找文本并返回匹配位置。
+  search_file:
+    enabled: true
+
+  # 统计输入文件中字面文本出现的次数。
+  count_matches:
+    enabled: true
+
+  # 统计输入文件的行数、字符数等信息。
+  text_stats:
+    enabled: true
+
+  # ── 创建、修改与转换文件 ──
+  # 生成 Word 文档并发布为本次运行的输出。
+  create_docx:
+    enabled: true
+
+  # 生成 Excel 工作簿并发布为本次运行的输出。
+  create_workbook:
+    enabled: true
+
+  # 生成 PowerPoint 文稿并发布为本次运行的输出。
+  create_presentation:
+    enabled: true
+
+  # 把 Word、Excel 或 PowerPoint 文件转成 PDF。
+  convert_file_to_pdf:
+    enabled: true
+
+  # 替换 Word 文档中的指定文字并生成新版本。
+  replace_docx_text:
+    enabled: true
+
+  # 在 Word 文档末尾追加一节内容。
+  append_docx_section:
+    enabled: true
+
+  # 向指定工作表的单元格范围写入值。
+  write_sheet_range:
+    enabled: true
+
+  # 替换指定幻灯片并生成新文稿。
+  replace_slide:
+    enabled: true
+
+  # ── 读取代码工作区 ──
+  # 按行读取代码工作区中的文件。
+  fs_read:
+    enabled: true
+
+  # 按文件名模式查找工作区文件。
+  Glob:
+    enabled: true
+
+  # 在工作区文件中搜索文本或正则表达式。
+  Grep:
+    enabled: true
+
+  # ── 修改代码工作区 ──
+  # 在代码工作区新建文件或写入完整内容。
+  fs_write:
+    enabled: true
+
+  # 按原文片段精确替换工作区文件内容。
+  fs_edit:
+    enabled: true
+
+  # ── 命令执行 ──
+  # 在获准的执行目录运行命令，另需 Shell 授权。
+  Bash:
+    enabled: true
+
+  # ── 联网检索 ──
+  # 搜索公开网页并返回候选来源。
+  web_search:
+    enabled: true
+
+  # 读取指定公开网页的正文。
+  web_fetch:
+    enabled: true
+
+  # ── 专业研究 ──
+  # 收集来源和证据，生成研究报告。
+  capability__research__v1:
+    enabled: true
+
+  # ── HTML 生成 ──
+  # 根据要求或指定来源生成或修改 HTML 成果。
+  capability__html__v1:
+    enabled: true
+
+  # ── 文字成果发布 ──
+  # 将文字发布为 Markdown 或 DOCX 成果。
+  capability__text__v1:
+    enabled: true
+
+  # ── 成果处理 ──
+  # 将获准的准确成果版本纳入当前执行。
+  result__adopt:
+    enabled: true
+
+  # 将成果保存到 Workspace，或更新指定版本。
+  result__save:
+    enabled: true
+
+  # 登记成果存在、检查通过或已保存的证据。
+  result__evidence:
+    enabled: true
+
+  # ── 只读分支委派 ──
+  # 向最多三个只读分支分派调查任务。
+  delegate_work:
+    enabled: true
+
+  # ── Main 回答与收尾 ──
+  # 提交 Main 的最终回答和收尾回执。
+  respond_directly:
+    enabled: true

@@ -105,7 +105,7 @@ def _mapping(value: Any, path: str, *, optional: bool = True) -> dict:
 
 def _validate_section(config_type: type, values: dict, path: str) -> None:
     typed_fields(config_type, values, path)
-    nonnegative = {"port", "send_interval_seconds", "group_context_density_threshold"}
+    nonnegative = {"port", "send_interval_seconds"}
     for name in {f.name for f in dataclasses.fields(config_type)} & values.keys():
         value = values[name]
         if type(value) in (int, float) and (
@@ -133,6 +133,7 @@ class ModelEntry:
     provider: str = ""       # 引用 providers 中的 key
     model: str = ""
     max_tokens: int = 2048
+    input_token_limit: int = 240_000
     timeout: float = 30.0
     extra_body: dict = field(default_factory=dict)  # 模型级请求参数，覆盖 provider 默认值
     access_tier: str = "standard"
@@ -148,20 +149,6 @@ class ToolRagConfig:
     enabled: bool = True
     top_k: int = 12                         # 最终返回工具数量上限
     persist_path: str = "tools/vectors"
-
-
-@dataclass
-class McpConfig:
-    """MCP Server 配置。"""
-    config_path: str = "config/mcp/servers.yaml"
-    auto_connect: bool = False
-
-
-@dataclass
-class SkillsConfig:
-    """Skills 配置。"""
-    config_path: str = "tools/skills/"
-    enabled: bool = True
 
 
 @dataclass
@@ -215,8 +202,6 @@ class ModelsConfig:
     image: List[ModelEntry] = field(default_factory=list)
     reasoning: List[ModelEntry] = field(default_factory=list)
     tool_rag: ToolRagConfig = field(default_factory=ToolRagConfig)
-    mcp: McpConfig = field(default_factory=McpConfig)
-    skills: SkillsConfig = field(default_factory=SkillsConfig)
     rerank: RerankConfig = field(default_factory=RerankConfig)
     channel_overrides: Dict[str, ChannelOverrideConfig] = field(default_factory=dict)
 
@@ -258,6 +243,7 @@ class ModelsConfig:
             extra={
                 "api_format": provider.api_format,
                 "max_tokens": entry.max_tokens,
+                "input_token_limit": entry.input_token_limit,
                 "timeout": entry.timeout,
                 "extra_body": _deep_merge(provider.extra_body, entry.extra_body),
             },
@@ -314,7 +300,7 @@ class ModelsConfig:
             for index, item in enumerate(entries or []):
                 path = f"models.{category}.{index}"
                 item = _mapping(item, path, optional=False)
-                allowed_fields = {"provider", "model", "max_tokens", "timeout", "extra_body", "access_tier"}
+                allowed_fields = {"provider", "model", "max_tokens", "input_token_limit", "timeout", "extra_body", "access_tier"}
                 unknown_fields = sorted(set(item) - allowed_fields)
                 if unknown_fields:
                     raise ValueError(
@@ -331,8 +317,7 @@ class ModelsConfig:
 
         sections = {}
         for name, config_type in (
-            ("tool_rag", ToolRagConfig), ("mcp", McpConfig),
-            ("skills", SkillsConfig), ("rerank", RerankConfig),
+            ("tool_rag", ToolRagConfig), ("rerank", RerankConfig),
         ):
             values = _mapping(raw.get(name), f"models.{name}")
             _check_fields(values, {f.name for f in dataclasses.fields(config_type)}, f"models.{name}")
@@ -392,7 +377,13 @@ class RedisConfig:
     # 群聊短期上下文
     group_context_window: int = 80        # 滑动窗口保留消息数
     group_context_ttl: int = 86400        # 群上下文 TTL（秒，默认 24h）
-    group_context_density_threshold: float = 2.0  # 密度阈值（msg/min），低于此值允许进度提示
+    group_context_max_age_minutes: int = 60
+    group_context_max_messages: int = 20
+    group_context_token_budget: int = 4000
+    group_context_message_tokens: int = 512
+    group_context_max_message_bytes: int = 8192
+    group_context_timeout_seconds: float = 0.25
+    group_context_seen_limit: int = 4096
 
 
 @dataclass
@@ -669,15 +660,6 @@ class AppConfig:
         ws = Path(self.workspace.root)
         if not ws.is_absolute():
             self.workspace.root = str(_root / ws)
-        # models.yaml 中的工具相关路径（同样相对于项目根）
-        mcp_path = Path(self.models.mcp.config_path)
-        if not mcp_path.is_absolute():
-            self.models.mcp.config_path = str(_root / mcp_path)
-
-        skills_path = Path(self.models.skills.config_path)
-        if not skills_path.is_absolute():
-            self.models.skills.config_path = str(_root / skills_path)
-
         rag_path = Path(self.models.tool_rag.persist_path)
         if not rag_path.is_absolute():
             self.models.tool_rag.persist_path = str(_root / rag_path)

@@ -1,5 +1,25 @@
 # Workspace：长期文件与 Run 资源
 
+## L2 文件入口、授权和保存
+
+~~~mermaid
+flowchart LR
+    Upload["显式上传"] --> Bytes["不可变文件字节"]
+    Node["账号 Workspace 入口"] --> Version["当前或旧版本"]
+    Version --> Bytes
+    Grant["Conversation / Work Grant"] --> Candidate["Run 冻结候选"]
+    Candidate --> Current["读取 / 分发 / 保存复验"]
+    Grant --> Current
+    Version --> Candidate
+    Current --> Scratch["Execution 副本或受控写入"]
+    Scratch --> Publish["发布不可变输出"]
+    Publish --> Bytes
+    Publish --> Save["显式保存或 CAS 更新"]
+    Save --> Version
+    References["引用与保留检查"] --> GC["异步 GC"]
+    GC --> Bytes
+~~~
+
 Workspace 是 Account 级长期虚拟文件系统。它管理稳定目录和文件入口，不保存第三份正文。PostgreSQL 保存所有权、来源、目录、授权、候选快照、修订、操作和保留状态；TenantFileStore 保存不可变字节；RunFileWorkspace 在执行期间按需物化 inputs/scratch/outputs。普通文件流程不依赖 Git 工作区。
 
 ## 身份与来源
@@ -18,7 +38,7 @@ Chat 初始上下文与 Work brief 提供授权候选总数、第一页最多 20
 
 撤权同时持久化主体已有 Run 的记忆保留禁用标记，覆盖已完成但尚未登记来源的延迟 Retain，
 并隔离已有来源。已接受的来源删除仍保留原 tombstone 和清理动作；撤权不能取消其删除责任。
-重新授权不恢复旧 Run 的记忆写入，详见[记忆边界](capabilities.md#memory)。
+重新授权不恢复旧 Run 的记忆写入，详见[记忆边界](memory.md)。
 
 Activity 重建临时文件作用域时恢复本 Run 已选的固定文件；恢复仍校验当前授权、Execution fence 与分支资源范围，文件读取继续检查当前权限。临时目录清理不删除数据库中的选择和输入绑定。
 
@@ -37,3 +57,7 @@ OutputPublisher 的发布是 Run 输出的不可变持久事实；WorkspaceCatal
 首次使用幂等创建根及“资料/任务/成果”三个普通目录；被删除的默认目录不会自动重建。空库按 `persistence/migrations/` 顺序初始化。API 与 Worker 启动只读校验迁移清单及校验和；不匹配会明确失败，不自动清库或启用旧路径。
 
 整体委托语义见 [Work](work.md)，操作见[功能指南](../operations/web-workbench.md)，验证方式见[测试指南](../development/testing.md)。
+
+## 文档转换
+
+[组合根](../../src/bootstrap/durable_runtime.py)仍装配 NormalizeDocument Workflow 和 [独立 Document Worker 的注册契约](../../src/orchestration/document_worker.py)，同时把 Sandbox 的 detached normalization 路由设置为 None。当前产品执行不会通过该路由启动可脱离父取消的规范化流程。其它已注册文件工具按实际 [file_runtime 路由](../../src/file_runtime/routing.py)、转换开关和资源权限运行。注册存在、部署服务在线和某次调用能够到达该服务分别判断。

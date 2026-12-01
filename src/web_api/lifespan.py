@@ -11,9 +11,12 @@ from psycopg_pool import ConnectionPool
 from account.credentials import PostgresPasswordCredentialAdapter
 from account.identity_binding_service import IdentityBindingService
 from account.registration_service import RegistrationService
+from application.artifacts.commands import create_artifact_chat_sender
+from application.artifacts.service import ArtifactService
+from application.chat.service import ChatCommandService
+from application.work.service import WorkCommandService
 from common.agent_policy import load_agent_policy
 from common.runtime_config import CapacityConfig
-from conversation_domain.commands import CommandService
 from file_domain.approvals import FileActionApprovalService
 from persistence.migrate import verify_schema
 from storage.tenant_file_store import TenantFileStore
@@ -26,9 +29,7 @@ from web_api.queries import QueryService
 from web_api.security import CursorCodec
 from web_api.sse import SSEGateway
 from web_api.terminal_publisher import TerminalEventPublisher
-from web_artifacts.services import ArtifactService
 from web_domain.file_services import FileService
-from work_domain.commands import WorkCommandService
 from workspace.catalog import WorkspaceCatalog
 from workspace.resources import ResourcePolicy
 
@@ -73,7 +74,7 @@ def create_lifespan(
                 settings.qq_binding_code_pepper,
                 settings.qq_binding_challenge_seconds,
             )
-            app.state.commands = CommandService(
+            app.state.commands = ChatCommandService(
                 api_pool,
                 budget_mode=settings.run_budget_mode,
                 budget_policy_version=settings.run_budget_policy_version,
@@ -95,7 +96,7 @@ def create_lifespan(
                     TenantFileStore(file_root, max_bytes=settings.file_max_bytes),
                     max_bytes=settings.file_max_bytes,
                 )
-            app.state.artifacts = ArtifactService(api_pool)
+            app.state.artifacts = ArtifactService(api_pool, sender=create_artifact_chat_sender(api_pool))
             app.state.queries = QueryService(
                 api_pool,
                 CursorCodec(

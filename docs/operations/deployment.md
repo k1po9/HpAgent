@@ -1,6 +1,6 @@
-# 首次部署
+# 部署 HpAgent
 
-首次上线使用独立空库；先在[配置确认表](first-release-configuration.md)逐项确定域名、凭据、模型、功能与存储，再准备生产环境。
+新部署使用单独的项目、配置与空库。已有数据通过[备份恢复](backup-restore.md)和适用的迁移路径处理。
 
 ## Compose 拓扑
 
@@ -23,6 +23,14 @@ Profile：
 - `qq`：可选 SnowLuma 服务及依赖。
 - `tools`：可选 Temporal UI 及依赖。
 
+## 启动前检查
+
+- 核对目标 Compose project、持久卷、独立迁移/API/Worker 角色密码及数据库 Secret。已经初始化的角色不能仅改 Compose 变量。首次新库与恢复使用不同流程。
+- 明确公开 HTTPS Origin、Secure Cookie、网关绑定地址和代理边界。Compose 的管理端口默认绑定回环。对外代理需与[仓库网关](../../web/nginx.conf)保持原始 PUT 的上传大小、SSE 禁缓冲与长连接超时一致。按实际宿主接口、证书和防火墙验证。
+- 确定 File Store 与 scratch/Document 卷的容量、权限和持久性。以[文件转换路由](../architecture/workspace.md#文档转换)为准核对功能。仓库当前启用 Gotenberg 路径需对应文件转换开关。Host Bash 和第三方 MCP/Skill 仅在明确启用与授权后可用。
+- 通过[环境模板](../../.env.example)、[模型分工](../reference/model-routing.md)与[配置参考](../reference/configuration.md)核对模型服务、访问 tier、角色、容量和预算。使用 [Beta overlay](../../docker-compose.beta.yaml) 时补齐其要求的服务 CPU/内存变量，实际资源与运行状态在目标宿主检查。
+- 对外提供服务前设置与部署版本一致的源码入口，见[工作台许可说明](web-workbench.md#源代码入口agpl)。
+
 ## 启动
 
 ```bash
@@ -36,11 +44,11 @@ curl --fail http://127.0.0.1:8080/health/ready
 curl --fail http://127.0.0.1:${WEB_GATEWAY_PORT:-80}/
 ```
 
-对外暴露前需要配置生产 Secret、Provider Credential、`WEB_PUBLIC_ORIGIN`，并按部署环境设置 `WEB_COOKIE_SECURE=true`。Compose 将 PostgreSQL、Redis、Temporal、SearXNG、Gotenberg、Hindsight 和 API 绑定在 Loopback；Gateway 默认也绑定 Loopback，Beta 需按已核实Tailscale拓扑指定绑定地址及防火墙。
+对外暴露前需要配置生产 Secret、Provider Credential、`WEB_PUBLIC_ORIGIN`，并按部署环境设置 `WEB_COOKIE_SECURE=true`。Compose 将 PostgreSQL、Redis、Temporal、SearXNG、Gotenberg、Hindsight 和 API 绑定在 Loopback；Gateway 默认也绑定 Loopback。远程入口按目标宿主接口和防火墙核实。
 
 离线镜像传输使用 `scripts/operations/docker-offline-export.sh` 和 `scripts/operations/docker-offline-load.sh`。
 
-Compose 把 `scripts/operations/start-hindsight.sh` 挂载为 Hindsight 启动入口，并配置专用的 `hindsight-postgres` 与 `HINDSIGHT_API_DATABASE_URL`；当前部署不使用 embedded pg0。
+Compose 通过 `scripts/operations/hindsight-entrypoint.py` 启动 Hindsight，并配置专用的 `hindsight-postgres` 与 `HINDSIGHT_API_DATABASE_URL`；当前部署不使用 embedded pg0。
 
 ### Beta PGroonga 运行组合
 
@@ -64,7 +72,7 @@ docker compose --env-file .env --profile web-prod ps -a
 
 ## 空库初始化
 
-本项目首次上线，不保留旧开发/测试业务数据，不执行旧库转换或历史数据回填。生产使用独立的空数据库/卷，不能把当前日常或测试卷当作生产输入。
+全新部署使用独立空数据库与持久卷。已有数据库的版本兼容和恢复按对应流程核对。
 
 `persistence/docker-init/` 创建运行角色，`hpagent-migrate` 执行 `persistence/migrations/` 的完整 SQL 链，创建当前表、索引和权限。文件名虽然叫 Migration，也是从零建库的必要输入；API/Worker 启动时还会校验 manifest/checksum，因此保留初始化器和全部 SQL。
 
@@ -74,13 +82,12 @@ docker compose --env-file .env --profile web-prod ps -a
 
 ### 记忆核心空库启用
 
-当前交付采用空目标启用，不迁移旧 Hindsight 数据、不重放全部聊天。既有数据不影响隔离验收，
-开发验证不需要清除它。以下步骤仅在操作员已明确选定目标和获准切换后执行；代码检查通过不等于已切换。
+本节用于启用独立空 Hindsight 目标。已有历史迁移与重提取需要另行设计。操作前核对目标、写入者和维护窗口。
 
 1. 固定同版本 API/Worker、SDK 1.1.0 和已锁定 Hindsight 镜像 digest。设置
    `HINDSIGHT_RECALL_ENABLED=false`；指定新的 Hindsight PG 卷/地址及配套应用库，
    不复用业务服务进行验收，不混用旧治理两表和新空 Hindsight。使用已有完整 001 起始 SQL 链和 checksum
-   初始化应用库至 078（`make migrate`，显式 `MIGRATION_DATABASE_URL`）；在加载配套 API/Worker 前应用完整链，不单独执行 078，也不修改/合并历史 SQL。
+   初始化应用库到当前完整迁移链的末尾（`make migrate`，显式 `MIGRATION_DATABASE_URL`）；在加载配套 API/Worker 前应用完整链，不单独执行 078，也不修改/合并历史 SQL。
    Hindsight 使用目标镜像自带的完整 Alembic 链启动，禁止直接更新其内部表。
 2. 先从入口停止接收新 Chat，盘点所有持有旧 Hindsight 地址/凭据的 Worker（包括其他 project、
    宿主进程和在途 Activity）。在批准的维护窗口停止旧发送者；例如在核实的部署目录执行

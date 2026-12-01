@@ -1,4 +1,6 @@
-# 功能操作与人工校验
+# 使用 Web 工作台
+
+任务、空间和对话的交互约束见[交互架构](../architecture/web-ui.md)。真实浏览器验收见[测试指南](../development/testing.md#真实浏览器全链路)。
 
 本文按功能说明当前操作与人工校验，不规定下一版的布局、入口位置或详情容器。表中的 URL 用于定位当前实现；UI 重构先读[前端地图](../reference/frontend-map.md)。切页保留对话草稿，退出和账户切换清空账户内状态。业务约束见[Web 契约](../architecture/web-ui.md)，验证范围见[测试指南](../development/testing.md)。
 

@@ -9,17 +9,18 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 
-from conversation_domain.commands import CommandService
+from application.chat.service import ChatCommandService
 from persistence.uow import UnitOfWork
+from persistence.work_requirements import WorkRequirementRepository
+from persistence.works import WorkRepository
 from research_domain.models import ResearchPlan, ResearchQuestion, SourceStrategy
 from research_domain.persistence import ResearchRepository
 from research_domain.services import ResearchQueryService
 from run_domain.lifecycle import RunLifecycleService
 from web_domain.errors import ConversationBusy, IdempotencyConflict, ResourceNotFound
-from work_domain.commands import WorkConflict
 from work_domain.completion import WorkCompletionPolicy
+from work_domain.errors import WorkConflict
 from work_domain.models import Requirement
-from work_domain.persistence import WorkRepository
 from workspace.resources import ResourcePolicy
 
 pytestmark = pytest.mark.postgres
@@ -73,6 +74,8 @@ def test_accept_without_conversation_and_idempotency(commands, account_id, owner
     with pytest.raises(IdempotencyConflict):
         commands.accept(account_id, key, 'Different', requirement(capability))
     work_id = UUID(result.body['work']['work_id'])
+    assert owner.execute('SELECT count(*) AS n FROM runs WHERE work_id=%s', (work_id,)).fetchone()['n'] == 0
+    assert owner.execute('SELECT count(*) AS n FROM messages WHERE account_id=%s', (account_id,)).fetchone()['n'] == 0
     assert owner.execute('SELECT count(*) AS n FROM work_events WHERE work_id=%s', (work_id,)).fetchone()['n']==1
     event = owner.execute('SELECT * FROM outbox_events WHERE work_id=%s', (work_id,)).fetchone()
     assert event['run_id'] is None and event['aggregate_id']==work_id
@@ -259,7 +262,7 @@ def test_failed_run_retains_responsibility_and_cancel_is_attempt_only(commands, 
     latest = commands.get(account_id, UUID(work['work_id']))['work']
     assert latest['status']=='active' and latest['continuation']['kind']=='blocked'
     latest, next_run = advance(commands, account_id, latest)
-    CommandService(urls[1]).cancel_run(account_id, UUID(next_run['run_id']), str(uuid4()))
+    ChatCommandService(urls[1]).cancel_run(account_id, UUID(next_run['run_id']), str(uuid4()))
     latest = commands.get(account_id, UUID(work['work_id']))['work']
     assert latest['status']=='active' and latest['continuation']['reason']=='attempt_cancelled'
 
@@ -315,3 +318,61 @@ def test_research_query_checks_capability_and_account(commands, account_id, urls
     _, other = advance(commands, account_id, accept(commands, account_id))
     with pytest.raises(ResourceNotFound):
         query.evidence(account_id, UUID(other['run_id']))
+
+
+def test_stale_admission_context_cannot_consume_current_wakeup(
+    commands, account_id, urls, owner,
+):
+    from application.work.admit_work_run import AdmitWorkRun, WorkAdmissionContext
+
+    accepted = accept(commands, account_id)
+    work_id = UUID(accepted['work_id'])
+    with UnitOfWork(urls[1]) as uow:
+        stale_work = WorkRepository.get(uow, account_id, work_id, lock=True)
+        stale_requirement = WorkRequirementRepository.get(uow, account_id, work_id, 1)
+    revised = commands.revise(
+        account_id, work_id, str(uuid4()), accepted['row_version'], requirement(),
+    ).body['work']
+    wakeup = owner.execute(
+        "SELECT wakeup_id FROM work_wakeups WHERE work_id=%s AND state='pending'",
+        (work_id,),
+    ).fetchone()['wakeup_id']
+    before = commands.get(account_id, work_id)
+    with pytest.raises(WorkConflict, match='work_admission_stale'), UnitOfWork(urls[1]) as uow:
+        AdmitWorkRun(urls[1], 'enforce').execute_in_uow(
+            uow, WorkAdmissionContext(stale_work, stale_requirement, wakeup, caller='explicit'),
+        )
+    assert commands.get(account_id, work_id) == before
+    assert owner.execute('SELECT count(*) n FROM runs WHERE work_id=%s', (work_id,)).fetchone()['n'] == 0
+    wake = owner.execute('SELECT state,run_id FROM work_wakeups WHERE wakeup_id=%s', (wakeup,)).fetchone()
+    assert wake['state'] == 'pending' and wake['run_id'] is None
+    advanced = commands.advance(account_id, work_id, str(uuid4()), revised['row_version']).body
+    assert advanced['run']['requirement_revision'] == 2
+
+
+def test_work_event_tail_failure_rolls_back_state_notification_and_outbox(
+    commands, account_id, owner, monkeypatch,
+):
+    accepted = accept(commands, account_id)
+    work_id = UUID(accepted['work_id'])
+    before = commands.get(account_id, work_id)
+    tables = ('work_events', 'notifications', 'deliveries', 'outbox_events', 'idempotency_commands')
+    counts = [owner.execute(f'SELECT count(*) n FROM {table}').fetchone()['n'] for table in tables]
+    execute = UnitOfWork.execute
+
+    def fail_tail(uow, query, params=()):
+        if isinstance(query, str) and 'INSERT INTO outbox_events' in query and "'publish_work_event'" in query:
+            raise RuntimeError('work event publication unavailable')
+        return execute(uow, query, params)
+
+    key = str(uuid4())
+    with monkeypatch.context() as patch:
+        patch.setattr(UnitOfWork, 'execute', fail_tail)
+        with pytest.raises(RuntimeError, match='work event publication unavailable'):
+            commands.control(account_id, work_id, key, accepted['row_version'], 'pause')
+    assert commands.get(account_id, work_id) == before
+    assert [owner.execute(f'SELECT count(*) n FROM {table}').fetchone()['n'] for table in tables] == counts
+    paused = commands.control(account_id, work_id, key, accepted['row_version'], 'pause')
+    assert paused.body['work']['status'] == 'paused'
+    assert owner.execute("SELECT count(*) n FROM work_events WHERE work_id=%s AND event_type='paused'", (work_id,)).fetchone()['n'] == 1
+    assert owner.execute("SELECT count(*) n FROM notifications WHERE work_id=%s", (work_id,)).fetchone()['n'] == 1

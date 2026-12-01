@@ -7,9 +7,10 @@ in the test proves that the first three contexts execute concurrently.
 
 The histories cover the Agent router, ReAct coordinator, serial plan-and-execute
 coordinator and step, delegate tool, bounded fan-out, and isolated child ReAct.
-They use the current Execution identity contract. Phase 3's pre-Execution,
-pre-strategy lifecycle histories are superseded; this design does not provide
-historical production replay compatibility.
+They use the current Execution identity contract. The pre-Execution Phase 3
+histories under the sibling phase3 directory remain as retained fixtures. The
+current offline replay only reads Phase 5 and does not certify old production
+histories.
 
 Run `pytest -q test/test_agent_segment_replay.py` for offline sandboxed replay.
 To recapture after an intentional contract change, set the three test database

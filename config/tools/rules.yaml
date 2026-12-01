@@ -1,0 +1,230 @@
+# 以工具 ID 归组并向角色授权；工具开关和运行时约束分别生效。
+groups:
+  work_management:
+    description: 接受、查询和控制持续委托，仅面向 Main。
+    exposure: always
+    tools:
+      - accept_work
+      - list_works
+      - get_work
+      - revise_work
+      - control_work
+      - advance_work
+      - link_work
+  file_discovery:
+    description: 发现并选择当前授权的 Workspace 文件。
+    exposure: existing
+    tools:
+      - list_run_candidates
+      - select_run_candidate
+  file_read:
+    description: 读取和分析当前 Run 的文件；仍检查当前文件范围。
+    exposure: existing
+    tools:
+      - read_file
+      - inspect_pdf
+      - read_pdf_pages
+      - extract_pdf_tables
+      - inspect_docx
+      - read_docx_paragraphs
+      - extract_docx_tables
+      - inspect_workbook
+      - read_sheet_range
+      - inspect_presentation
+      - read_slide
+      - inspect_file
+      - search_file
+      - count_matches
+      - text_stats
+  file_write:
+    description: 创建、修改和转换当前 Run 的文件，不代表长期保存。
+    exposure: existing
+    tools:
+      - create_docx
+      - create_workbook
+      - create_presentation
+      - convert_file_to_pdf
+      - replace_docx_text
+      - append_docx_section
+      - write_sheet_range
+      - replace_slide
+  code_read:
+    description: 读取可选代码工作区，不用于寻找上传文件。
+    exposure: existing
+    tools:
+      - fs_read
+      - Glob
+      - Grep
+  code_write:
+    description: 修改可选代码工作区。
+    exposure: existing
+    tools:
+      - fs_write
+      - fs_edit
+  shell:
+    description: 执行命令；还需显式启用 Bash 与原隔离约束。
+    exposure: existing
+    tools:
+      - Bash
+  mcp:
+    description: MCP 工具，按内部工具 ID 分配权限。
+    exposure: existing
+    tools:
+      - mcp__real_time_news__weibo_news
+      - mcp__real_time_news__baidu_news
+      - mcp__real_time_news__zhihu_news
+      - mcp__real_time_news__toutiao_news
+      - mcp__real_time_news__36ke_news
+      - mcp__real_time_news__tx_news
+      - mcp__real_time_news__bli_news
+      - mcp__real_time_news__sougou_news
+      - mcp__real_time_news__sougou_a_news
+      - mcp__real_time_news__pengpai_news
+      - mcp__real_time_news__hupu_news
+      - mcp__real_time_news__hupu_a_news
+      - mcp__real_time_news__douyin_news
+      - mcp__real_time_news__it_news
+      - mcp__real_time_news__huxiu_news
+      - mcp__real_time_news__baidu_tieba_news
+      - mcp__real_time_news__xitu_news
+      - mcp__amap_maps__maps_regeocode
+      - mcp__amap_maps__maps_geo
+      - mcp__amap_maps__maps_ip_location
+      - mcp__amap_maps__maps_weather
+      - mcp__amap_maps__maps_search_detail
+      - mcp__amap_maps__maps_bicycling
+      - mcp__amap_maps__maps_direction_walking
+      - mcp__amap_maps__maps_direction_driving
+      - mcp__amap_maps__maps_direction_transit_integrated
+      - mcp__amap_maps__maps_distance
+      - mcp__amap_maps__maps_text_search
+      - mcp__amap_maps__maps_around_search
+      - mcp__12306__get_current_date
+      - mcp__12306__get_stations_code_in_city
+      - mcp__12306__get_station_code_of_citys
+      - mcp__12306__get_station_code_by_names
+      - mcp__12306__get_station_by_telecode
+      - mcp__12306__get_tickets
+      - mcp__12306__get_interline_tickets
+      - mcp__12306__get_train_route_stations
+      - mcp__howtocook__mcp_howtocook_getAllRecipes
+      - mcp__howtocook__mcp_howtocook_getRecipesByCategory
+      - mcp__howtocook__mcp_howtocook_recommendMeals
+      - mcp__howtocook__mcp_howtocook_whatToEat
+      - mcp__howtocook__mcp_howtocook_getRecipeById
+      - mcp__bazisuanming__getBaziDetail
+      - mcp__bazisuanming__getSolarTimes
+      - mcp__bazisuanming__getChineseCalendar
+  skills:
+    description: Instruction Skill，按工具 ID 分配权限。
+    exposure: existing
+    tools:
+      - skill__pdf_processing
+  web:
+    description: 根执行的轻量联网搜索和读取，不可授予只读子 agent。
+    exposure: always
+    tools:
+      - web_search
+      - web_fetch
+  research:
+    description: 专业研究能力，需服务可用；子能力不继承父上下文。
+    exposure: always
+    tools:
+      - capability__research__v1
+  html:
+    description: HTML 生成能力，需显式传递来源与展示要求。
+    exposure: always
+    tools:
+      - capability__html__v1
+  text:
+    description: Work 的不可变文字成果发布能力。
+    exposure: always
+    tools:
+      - capability__text__v1
+  results:
+    description: 根执行的成果采用、长期保存与证据登记；仍检查真实授权和持久事实。
+    exposure: always
+    tools:
+      - result__adopt
+      - result__save
+      - result__evidence
+  delegation:
+    description: Generic Work root 一次委派最多三个只读调查分支。
+    exposure: always
+    tools:
+      - delegate_work
+  main_response:
+    description: Main 的结构化回答与收尾协议。
+    exposure: always
+    tools:
+      - respond_directly
+roles:
+  main:
+    description: 交互主 agent；工具还受渠道、服务和检索结果限制。
+    groups:
+      - work_management
+      - main_response
+      - file_discovery
+      - file_read
+      - file_write
+      - code_read
+      - code_write
+      - shell
+      - mcp
+      - skills
+      - web
+      - research
+      - html
+      - results
+    grant: configured
+  worker:
+    description: Generic Work 根 agent；不获得 Work 管理工具。
+    groups:
+      - file_discovery
+      - file_read
+      - file_write
+      - code_read
+      - code_write
+      - shell
+      - mcp
+      - skills
+      - web
+      - research
+      - html
+      - text
+      - results
+      - delegation
+    grant: configured
+  subagent:
+    description: 父侧 branches[].tool_names 指定，取父侧已登记的只读工具、本角色允许组、当前可用工具的交集；不可再次委派。
+    groups:
+      - file_discovery
+      - file_read
+      - code_read
+      - mcp
+      - skills
+    grant: parent_read_only_subset
+  research:
+    description: 固定研究流程中的合成模型，不提供自主工具调用；检索由服务端流程执行。
+    groups: []
+    grant: none
+  html:
+    description: 固定 HTML 生成模型，不提供自主工具调用。
+    groups: []
+    grant: none
+  planning:
+    description: 规划模型只输出步骤，不提供工具调用。
+    groups: []
+    grant: none
+  evaluation:
+    description: 评估模型只输出进度决策，不提供工具调用。
+    groups: []
+    grant: none
+  tool_summary:
+    description: 工具输出摘要模型只生成摘要，提示词见 prompts/tool_summary.yaml，不提供工具调用。
+    groups: []
+    grant: none
+  memory_rewrite:
+    description: 记忆检索查询改写模型只生成检索文本，提示词见 prompts/system.yaml 的 hyde_rewrite，不提供工具调用。
+    groups: []
+    grant: none

@@ -5,14 +5,25 @@ operation; the runtime has no surface-specific or session-only fallback.
 """
 from __future__ import annotations
 
-import hashlib
 import logging
+import time
+from dataclasses import replace
 from typing import Any, Dict, List, cast
+from uuid import UUID
 
-from actions.contracts import ActionRequest, ActionResult
+from actions.contracts import (
+    RAW_RESULT_MAX_BYTES,
+    ActionRequest,
+    ActionResult,
+    bounded_result_fields,
+    iter_result_json,
+    result_preview,
+    result_references,
+)
 from common.agent_policy import AgentPolicy
+from common.logging import exception_fields, log_event
 from common.token_counter import estimate_messages_tokens
-from sandbox.tools.routing.models import ToolRoutingConfigurationError
+from sandbox.tools.routing.models import ToolRetrievalError, ToolSelectionResult, retrieval_failure
 
 logger = logging.getLogger("HpAgent.ActionRuntime")
 
@@ -20,7 +31,7 @@ logger = logging.getLogger("HpAgent.ActionRuntime")
 class ActionRuntime:
     """行动运行时 facade。
 
-    这一层保留 Sandbox 的核心能力，同时把工具 RAG 查询拼接、缓存、
+    这一层保留 Sandbox 的核心能力，同时把工具 RAG 查询拼接、
     审计事件写入和长结果摘要从执行 Host 中移出。
     """
 
@@ -42,17 +53,15 @@ class ActionRuntime:
         self._tool_result_summary_enabled = tool_result_summary_enabled
         self._tool_result_summary_threshold = tool_result_summary_threshold
         self._tool_result_summary_max_chars = tool_result_summary_max_chars
-        self._tools_cache: Dict[tuple[str, str], tuple[str, List[Dict[str, Any]]]] = {}
 
     @staticmethod
-    def _execution_cache_key(resource_key: str, execution_id: str) -> tuple[str, str]:
+    def _validate_execution_identity(resource_key: str, execution_id: str) -> None:
         if not resource_key or not execution_id:
             raise ValueError("resource_key and execution_id are required")
-        return resource_key, execution_id
 
     def reset_execution(self, resource_key: str, execution_id: str) -> None:
         """Clear only the mutable state owned by this execution."""
-        self._tools_cache.pop(self._execution_cache_key(resource_key, execution_id), None)
+        self._validate_execution_identity(resource_key, execution_id)
         if self._sandbox is None:
             return
         try:
@@ -68,48 +77,30 @@ class ActionRuntime:
         resource_key: str,
         execution_id: str,
         group_context_text: str = "",
-    ) -> List[Dict[str, Any]]:
-        """完成工具选择管线，并写入工具检索审计事件。"""
-        cache_key = self._execution_cache_key(resource_key, execution_id)
-        rag_query = self._build_rag_query(user_content, group_context_text)
-        if self._sandbox is None:
-            return []
-
+    ) -> ToolSelectionResult:
+        """Select against fresh hints, context and permissions on every call."""
+        self._validate_execution_identity(resource_key, execution_id)
+        started = time.monotonic()
         try:
-            query_hash = hashlib.md5(user_content.encode()).hexdigest()
-            if cache_key in self._tools_cache:
-                last_hash, cached = self._tools_cache[cache_key]
-                if query_hash == last_hash:
-                    logger.info(
-                        "select_tools: cache hit resource=%s execution=%s",
-                        resource_key,
-                        execution_id,
-                    )
-                    return cached
-
+            if self._sandbox is None:
+                raise ToolRetrievalError("selection", "sandbox_unavailable")
             sandbox = self._sandbox.get_sandbox_for_execution(resource_key)
-            raw_tools, audit = await sandbox.select_tools(
-                rag_query, self._tool_rag_top_k
+            result = await sandbox.select_tools(
+                self._build_rag_query(user_content, group_context_text), self._tool_rag_top_k
             )
-            tools = cast(List[Dict[str, Any]], raw_tools)
-
-            self._tools_cache[cache_key] = (query_hash, tools)
-
-            logger.info(
-                "select_tools: query=%s top_k=%d -> %d tools",
-                audit.get("queries", [rag_query])[0][:80],
-                self._tool_rag_top_k,
-                len(tools),
-            )
-
-            return tools
-        except ToolRoutingConfigurationError:
-            # Required Work/file entrypoints cannot disappear from the model manifest.
-            # A configuration error must fail before dispatch, rather than becoming [].
-            raise
-        except Exception as e:
-            logger.warning("Tool retrieval failed for resource=%s: %s", resource_key, e)
-            return []
+        except Exception as exc:
+            error = retrieval_failure("selection", exc)
+            result = ToolSelectionResult((), {"reasons": [{"stage": error.stage, "code": error.code}]}, "failed", error)
+        # Audit fields are selected explicitly: query text and resource names do
+        # not belong in process logs. The complete audit stays on the result.
+        log_event(logger, logging.ERROR if result.status == "failed" else logging.INFO,
+                  "tool_selection", "tools", resource_key=resource_key, execution_id=execution_id,
+                  status=result.status, rag_enabled=result.audit.get("rag_enabled"),
+                  ordinary_candidate_count=len(result.tool_schemas),
+                  tools=[tool.get("function", tool).get("name") for tool in result.tool_schemas],
+                  reasons=result.audit.get("reasons", []),
+                  elapsed_ms=round((time.monotonic() - started) * 1000))
+        return result
 
     async def _execute(
         self,
@@ -122,7 +113,7 @@ class ActionRuntime:
         agent_policy: AgentPolicy | None = None,
     ) -> Dict[str, Any]:
         """执行工具，并按配置对长输出做语义摘要。"""
-        self._execution_cache_key(resource_key, execution_id)
+        self._validate_execution_identity(resource_key, execution_id)
         if self._sandbox is None:
             return {
                 "success": False,
@@ -140,19 +131,22 @@ class ActionRuntime:
             result_dict.setdefault("error", None)
             result_dict.setdefault("metadata", {})
 
-            if (agent_policy.tool_result_summary_enabled if agent_policy else self._tool_result_summary_enabled):
-                result_dict = await self._summarize_if_needed(
-                    result_dict, tool_name, user_query, resource_key, agent_policy=agent_policy,
-                )
-
-            return result_dict
         except Exception as e:
+            log_event(logger, logging.ERROR, "tool_runtime_failed", "tools",
+                      resource_key=resource_key, execution_id=execution_id,
+                      tool=tool_name, status="failed", **exception_fields(e))
             return {
                 "success": False,
                 "output": None,
                 "error": str(e),
                 "metadata": {},
             }
+        # Execution is already known. Summary errors must never replace it.
+        if (agent_policy.tool_result_summary_enabled if agent_policy else self._tool_result_summary_enabled):
+            result_dict = await self._summarize_if_needed(
+                result_dict, tool_name, user_query, resource_key, agent_policy=agent_policy,
+            )
+        return result_dict
 
 
     async def execute_request(
@@ -165,7 +159,7 @@ class ActionRuntime:
         idempotency_key: str = "",
         agent_policy: AgentPolicy | None = None,
     ) -> ActionResult:
-        self._execution_cache_key(resource_key, execution_id)
+        self._validate_execution_identity(resource_key, execution_id)
         executed_request = request
         if idempotency_key and self._sandbox is not None:
             try:
@@ -207,8 +201,8 @@ class ActionRuntime:
         return ActionResult.from_runtime_result(request, result)
 
     def clear_execution(self, resource_key: str, execution_id: str) -> None:
-        """Fence late completion from retaining per-execution cache state."""
-        self._tools_cache.pop(self._execution_cache_key(resource_key, execution_id), None)
+        """Validate the execution identity; selection has no retained cache state."""
+        self._validate_execution_identity(resource_key, execution_id)
 
     def side_effect_class(self, resource_key: str, tool_name: str) -> str:
         """Read trusted registry metadata; unknown tools fail closed upstream."""
@@ -276,12 +270,17 @@ class ActionRuntime:
         threshold = agent_policy.tool_result_summary_threshold if agent_policy else self._tool_result_summary_threshold
         max_chars = agent_policy.tool_result_summary_max_chars if agent_policy else self._tool_result_summary_max_chars
         output = result_dict.get("output")
-        if not output or not isinstance(output, str):
+        max_chars = max(1, min(max_chars, 44_000))
+        preview = result_preview(output, max(threshold + 1, max_chars))
+        if len(preview) <= threshold:
             return result_dict
-        if len(output) <= threshold:
-            return result_dict
+        metadata = dict(result_dict.get('metadata') or {})
+        processing: dict[str, Any] = {}
+        metadata['result_processing'] = processing
+        result_dict['metadata'] = metadata
+        result_dict['summary'] = preview[:max_chars]
+        processing['summary_status'] = 'preview_no_model'
         if self._model is None or self._prompts is None:
-            result_dict["output"] = output[:max_chars]
             return result_dict
 
         try:
@@ -294,10 +293,10 @@ class ActionRuntime:
             user_prompt = (
                 f"用户问题：{user_query}\n"
                 f"关注点：{hint}\n\n"
-                f"工具输出（{len(output)}字符）：\n{output[:threshold * 2]}"
+                f"工具输出预览：\n{result_preview(output, min(threshold * 2, 44_000))}"
             ) if user_query else (
                 f"关注点：{hint}\n\n"
-                f"工具输出（{len(output)}字符）：\n{output[:threshold * 2]}"
+                f"工具输出预览：\n{result_preview(output, min(threshold * 2, 44_000))}"
             )
 
             messages = [
@@ -310,25 +309,79 @@ class ActionRuntime:
                 messages=messages,
                 stream=False,
             )
-            summary = (response.content or "").strip()
+            summary = (response.content or "").strip()[:max_chars]
             if summary:
-                logger.debug(
-                    "Tool result summarized: %s %d->%d chars",
-                    tool_name, len(output), len(summary),
-                )
                 result_dict["summary"] = summary
-                result_dict["metadata"] = result_dict.get("metadata") or {}
-                result_dict["metadata"]["summarized"] = True
+                processing['summary_status'] = 'summarized'
             else:
-                result_dict["output"] = output[:max_chars]
+                processing['summary_status'] = 'preview_empty_summary'
         except Exception as e:
-            logger.warning(
-                "Tool summary failed for %s: %s, falling back to truncation",
-                tool_name, e,
-            )
-            result_dict["output"] = output[:max_chars]
+            processing['summary_status'] = 'preview_summary_failed'
+            processing['summary_error'] = type(e).__name__
 
         return result_dict
+
+    @staticmethod
+    def prepare_result(result: ActionResult, publish_raw=None) -> ActionResult:
+        """Bound Transcript raw independently of file quotas; retain known outcome.
+
+        Publication is supplied only by the Activity with its current fence,
+        role and budget. This function owns no storage or execution retry.
+        """
+        raw = result.raw if result.raw is not None else {
+            'success': result.success, 'output': result.output,
+            'error': result.error, 'metadata': result.metadata,
+        }
+        metadata = dict(result.metadata or {})
+        summary_processing = metadata.get('result_processing')
+        if not isinstance(summary_processing, dict):
+            summary_processing = {}
+        summary_status = summary_processing.get('summary_status')
+        if summary_status not in ('summarized', 'preview_no_model', 'preview_empty_summary',
+                                  'preview_summary_failed'):
+            summary_status = 'not_requested'
+        processing = {
+            'raw_available': False, 'raw_json_bytes': None,
+            'original_output_chars': len(result.output) if isinstance(result.output, str) else None,
+            'summary_status': summary_status,
+        }
+        if 'summary_error' in summary_processing:
+            processing['summary_error'] = result_preview(summary_processing['summary_error'], 120)
+        metadata['result_processing'] = processing
+        size = 0
+        try:
+            for chunk in iter_result_json(raw):
+                size += len(chunk.encode('utf-8'))
+            processing['raw_json_bytes'] = size
+            if size <= RAW_RESULT_MAX_BYTES:
+                processing.update(raw_available=True, raw_location='inline')
+            elif publish_raw is None:
+                processing['processing_error'] = 'raw_publication_unavailable'
+            else:
+                published = publish_raw(raw, size)
+                file_id = str(UUID(str(published.file_id)))
+                if UUID(file_id).int == 0:
+                    raise ValueError('publisher returned an invalid file_id')
+                processing.update(raw_available=True, raw_location='file', raw_file_id=file_id)
+                if isinstance(getattr(published, 'logical_name', None), str):
+                    processing['raw_file_name'] = published.logical_name
+        except Exception as exc:
+            processing['processing_error'] = getattr(exc, 'code', None) or type(exc).__name__
+        preview = result_preview(result.display_result, 44_001)
+        processing['truncated'] = (
+            result.summary is not None or not processing['raw_available']
+            or len(preview) > 44_000
+        )
+        processing['summarized'] = processing['summary_status'] == 'summarized'
+        if processing.get('raw_location') != 'inline':
+            retained_metadata = bounded_result_fields(metadata, ('invocation_key', 'idempotency_key',
+                                                                 'budget_usage', 'trace_metadata'))
+            retained_metadata['result_processing'] = dict(processing)
+            raw = {'success': result.success,
+                   'error': result_preview(result.error, 2000) if result.error is not None else None,
+                   'output': result_references(result.output),
+                   'metadata': retained_metadata}
+        return replace(result, metadata=metadata, raw=raw)
 
     def _snapshot_context(
         self,

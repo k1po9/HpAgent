@@ -123,6 +123,16 @@ class AcceptanceTests(unittest.TestCase):
             cli.preflight(self.root / 'batch')
             secret.assert_not_called()
 
+    def test_dynamic_tool_switches_must_stay_off_in_the_frozen_batch(self):
+        from support.tool_config import default_config, write_config
+
+        config = default_config()
+        config_dir = self.root / 'config'
+        cli.require_disabled_dynamic_tools(write_config(config_dir, config))
+        config['mcp']['enabled'] = True
+        with self.assertRaisesRegex(Rejected, 'mcp tools switch must be false'):
+            cli.require_disabled_dynamic_tools(write_config(config_dir, config))
+
     def test_incomplete_and_unauthorized_manifests_fail_closed(self):
         for key in ('code', 'model', 'limits', 'resources', 'browser_assertion', 'clarification', 'sources'):
             with self.subTest(key=key):
@@ -329,7 +339,7 @@ class AcceptanceTests(unittest.TestCase):
 
         from s7.composition import configure_governance
 
-        from persistence.repositories import RunBudgetRepository
+        from persistence.run_budgets import RunBudgetRepository
         from resources import work_budget
         captured = []
         def create(*args):

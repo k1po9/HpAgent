@@ -59,7 +59,7 @@ def test_legacy_generic_http_replay_read_and_explicit_revision_preserve_state(se
     key = str(uuid4())
     legacy = {**CONTRACT['new_requirement'], 'acceptance_criteria': CONTRACT['legacy_criteria']}
     payload = {'title': 'Legacy', 'requirement': legacy}
-    with patch('work_domain.commands.validate_new_completion_criteria'):
+    with patch('application.work.accept_work.validate_new_completion_criteria'):
         accepted = client.post('/api/v1/works', json=payload, headers=headers(csrf, key))
     assert accepted.status_code == 201, accepted.text
     replay = client.post('/api/v1/works', json=payload, headers=headers(csrf, key))
@@ -114,8 +114,8 @@ def test_capability_query_is_owned_and_available_while_chat_runs(seed_identity, 
     seed_identity('s5-other')
     client = client_factory()
     csrf = login(client, 's5-owner')
-    from conversation_domain.commands import CommandService
-    commands = CommandService(client.app.state.api_pool)
+    from application.chat.service import ChatCommandService
+    commands = ChatCommandService(client.app.state.api_pool)
     cid = commands.create_conversation(account, str(uuid4())).body['conversation_id']
     from uuid import UUID
     sent = commands.send_message(account, UUID(cid), str(uuid4()), 'Hello')
