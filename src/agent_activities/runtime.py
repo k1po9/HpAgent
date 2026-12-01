@@ -45,6 +45,7 @@ from agent_workflows.contracts import (
     ToolExecutionResult,
 )
 from application.execution_contracts import StableExecutionFailure
+from application.main_response import RESPOND
 from application.prompt_catalog import agent_prompt
 from application.prompt_clock import current_time_line
 from application.time_context import format_time_context
@@ -585,6 +586,11 @@ class DurableAgentActivities:
             delegatable_tools = []
             policy = tool_policy()
             role = agent_role(request.source.source_kind, execution["role"])
+            if tool_first and not policy.allows(role, RESPOND):
+                trace_metadata = {"error_code": "tool_policy_denied"}
+                await asyncio.to_thread(self.store.fail_operation, request.operation_id, "tool_policy_denied")
+                raise ApplicationError("Main 回答协议需要启用 respond_directly。",
+                                       type="tool_policy_denied", non_retryable=True)
             async with self._workspace(request):
                 await asyncio.to_thread(
                     self.store.validate_and_renew_lease, request.account_id, request.run_id, request.lease_token,
@@ -669,7 +675,7 @@ class DurableAgentActivities:
             )
             invalid_action = tool_first and (len(calls) != 1 or
                 calls[0].name not in {tool_name(t) for t in tools} or
-                (request.final_only and calls[0].name != 'respond_directly'))
+                (request.final_only and calls[0].name != RESPOND))
             if invalid_action:
                 if request.final_only:
                     raise ApplicationError('Main did not select a terminal tool action',
@@ -705,7 +711,7 @@ class DurableAgentActivities:
                 "display_summary": content[:240],
                 "content": content,
             }
-            if tool_first and calls and calls[0].name == 'respond_directly':
+            if tool_first and calls and calls[0].name == RESPOND:
                 payload['response_action'] = True
             version = await asyncio.to_thread(
                 self.store.complete_operation_with_event,
@@ -787,11 +793,15 @@ class DurableAgentActivities:
     async def _main_response(self, request, payload):
         from application.main_response import execute_response
         operation = request.operation_id + ':respond'
-        if self.run_budget is not None:
-            await asyncio.to_thread(self.run_budget.reserve, request.run_id, operation, {'tool_calls': 1})
-        result = await asyncio.to_thread(execute_response, self.store, request, payload)
-        if self.run_budget is not None:
-            await asyncio.to_thread(self.run_budget.settle, request.run_id, operation, {'tool_calls': 1}, 'measured')
+        budget = self.run_budget if tool_policy().allows("main", RESPOND) else None
+        if budget is not None:
+            await asyncio.to_thread(budget.reserve, request.run_id, operation, {'tool_calls': 1})
+        try:
+            result = await asyncio.to_thread(execute_response, self.store, request, payload)
+        except ToolPolicyError as exc:
+            raise ApplicationError(str(exc), type="tool_policy_denied", non_retryable=True) from exc
+        if budget is not None:
+            await asyncio.to_thread(budget.settle, request.run_id, operation, {'tool_calls': 1}, 'measured')
         if request.final_only and result.decision_type != 'final':
             raise ApplicationError('Main terminal action was rejected',
                 type='main_tool_protocol_invalid', non_retryable=True)
@@ -901,6 +911,10 @@ class DurableAgentActivities:
             )
             if actual_version != request.transcript_version:
                 raise TranscriptVersionConflict("tool input transcript version changed")
+            policy = tool_policy()
+            name = request.tool_call.name
+            if name in policy.tools and not policy.is_enabled(name):
+                raise ApplicationError(f"工具 {name} 已关闭", type="tool_policy_denied", non_retryable=True)
             self._heartbeat(
                 run_id=request.run_id,
                 activity_kind="tool_execution",
@@ -933,7 +947,7 @@ class DurableAgentActivities:
                                            type='delegation_scope_denied', non_retryable=True)
                 if request.tool_call.name in WEB_TOOLS | RESULT_TOOLS:
                     try:
-                        tool_policy().require(agent_role(request.source.source_kind, execution["role"]), request.tool_call.name)
+                        policy.require(agent_role(request.source.source_kind, execution["role"]), name)
                     except ToolPolicyError as exc:
                         raise ApplicationError(str(exc), type="tool_policy_denied", non_retryable=True) from exc
                 parent_result_tool = self.capabilities is not None and request.tool_call.name in RESULT_TOOLS

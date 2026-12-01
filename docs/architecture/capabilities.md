@@ -10,7 +10,7 @@
 
 ## 注册与可用性
 
-[静态组合目录](../../src/agent_activities/composition.py)声明 definition、binding、Workflow、Activity 和队列。按 key 与 contract_version 查找冻结定义，恢复校验实现版本与范围。[组合根](../../src/bootstrap/durable_runtime.py)注入实现并按目录登记到既有队列，缺实现或有重名时拒绝。依赖服务暂不可用时注册仍可保留以兼容历史。是否向本轮模型开放，还检查角色分配、surface、可用服务和资源。准入与执行再次验证。YAML 配置角色分组，Workflow 实现由代码静态登记。
+[静态组合目录](../../src/agent_activities/composition.py)声明 definition、binding、Workflow、Activity 和队列。按 key 与 contract_version 查找冻结定义，恢复校验实现版本与范围。[组合根](../../src/bootstrap/durable_runtime.py)注入实现并按目录登记到既有队列，缺实现或有重名时拒绝。依赖服务暂不可用时注册仍可保留以兼容历史。是否向本轮模型开放，还检查逐工具开关、角色、surface、可用服务和资源。模型及固定父流程的新调用都在准入时核对全局开关。已登记调用保留原恢复契约。YAML 配置角色分组，Workflow 实现由代码静态登记。
 
 [委派](../../src/agent_workflows/delegation.py)和专业调用使用不同 Execution 角色。只读委派按父侧本轮允许且可信只读的工具清单限制子分支。分支不能通过模型调用扩展长期文件权限。共享检索可供根 Agent 直接用，通常无需启动完整 Research。规划、评估及专业生成使用专门模型阶段，参数映射见[模型分工](../reference/model-routing.md)。
 

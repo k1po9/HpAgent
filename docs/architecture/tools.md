@@ -7,6 +7,8 @@
 ~~~mermaid
 flowchart TD
     Sources["工具工厂 / MCP 缓存 / Instruction Skill"] --> Catalog["Worker ToolDefinitionCatalog"]
+    Builtin["内置工具开关"] --> Catalog
+    Builtin --> Registry
     Catalog --> Index["可选向量索引"]
     Sources --> Registry["Execution ToolRegistry"]
     Role["角色与 Surface 规则"] --> Registry
@@ -15,13 +17,16 @@ flowchart TD
     Index -. "只对合法名字排序" .-> Router
     Router --> Policy["CandidatePolicy 与 schema 投影"]
     Policy --> Manifest["ActionRuntime / 本轮模型清单"]
+    Builtin --> Root["根执行入口的发现与授权"]
+    Root --> Manifest
     Manifest --> Activity["Tool Workflow / Activity"]
     Activity --> Registry
+    Builtin --> Activity
 ~~~
 
 ## 声明、选择与执行授权
 
-模型工具分组和角色分配由 [agent_tools.yaml](../../config/agent_tools.yaml) 驱动，与 [角色提示词](../../config/prompts/agents.yaml) 配套维护。Main / Generic Work Worker 在注册本地、文件、MCP、Skill 工具时按角色过滤；根执行追加的联网、Research、HTML、文字发布、结果管理和委派工具也读取同一分配。未分配的工具不能通过手工构造调用绕过：普通工具不进入执行注册表，专用工具在执行或创建能力实例前重新检查。配置不会启用原本关闭的工具、补齐缺失服务或扩大资源授权。
+[agent_tools.yaml](../../config/agent_tools.yaml) 以工具为单位配置 `enabled` 和唯一归属组，再由角色列出允许的组。关闭的内置工具从 Worker 声明目录、各 Execution 的执行注册表及模型清单中排除。根执行的联网、专业能力、结果处理、委派与 Main 回答动作在各自发现或执行入口读取同一策略。MCP 和 Instruction Skill 保留动态组管理，同名动态工具不能占用内置工具名。服务、渠道、文件范围、分支授权和预算仍各自校验。
 
 只读子 agent 的 `grant=parent_read_only_subset` 是执行约束：父侧从当轮已登记且本角色允许的只读工具中选择 `branches[].tool_names`，服务器检查父侧清单并固定到子 Execution 的 `resource_scope`；子注册表在检索前再取父侧名单、子角色工具组和可信只读元数据的交集。工具执行仍检查分支范围与当前资源权限。共享 `web_search/web_fetch` 当前只支持根执行，不在可委派清单中；Research/HTML/规划/评估模型没有自主工具列表，不能通过修改配置赋予工具循环。
 
@@ -31,7 +36,7 @@ Actions 通过统一调用契约暴露本地工具和已配置的 MCP Server。T
 
 Sandbox 按 `execution_id:lease_token` 绑定实例；不同 attempt 不共享 Registry 或 hints。Manager 的创建、销毁、空闲清理与关闭仍为无 await 的同步操作，由同一 `threading.RLock` 保护关闭检查、存在性检查、完整本地构造与登记。创建失败销毁本次实例并移除残留映射，不关闭 Worker 共享依赖；关闭后拒绝迟到创建。锁不跨工具执行、lease yield 或 await，不承担 Task 间的异步互斥。
 
-Worker 在接活前从现有工厂、已连接 MCP 缓存与 Instruction Skill 投影 `ToolDefinitionCatalog`，只保存声明，不持有执行闭包或运行身份。内置声明取并集，实际授权仍由各 Execution 的 Registry、角色和当前资源范围决定；Sandbox 创建、销毁不再同步全局索引。来源加载失败标记目录不完整，同步保留旧声明，不按缺失项删除；首次启动没有可用索引且目录不完整时拒绝启动。
+Worker 在接活前从现有工厂、已连接 MCP 缓存与 Instruction Skill 投影 `ToolDefinitionCatalog`，只保存声明，不持有执行闭包或运行身份。内置声明取已启用工具的并集，实际授权仍由各 Execution 的 Registry、角色和当前资源范围决定；Sandbox 创建、销毁不再同步全局索引。来源加载失败标记目录不完整，同步保留旧声明，显式关闭的名称仍从当前索引移除；首次启动没有可用索引且目录不完整时拒绝启动。
 
 工具索引按包含 routing 的定义 hash 复用不变向量；Embedding 故障、数量/维度错误、非有限值和全零向量均拒绝。更新写入临时 Chroma Collection，核验名称、声明 hash、数量、文档和维度后，以临时文件、fsync 和原子替换发布索引目录下的 `active.json`。指针及 Collection 记录非秘密的模型身份、维度和格式；新模型向量不能查询旧模型索引。失败保留旧活动索引，重启验证当前/上一个集合；不可恢复选择错误通过 `ToolRetrievalError` 在模型分发前终止。可恢复依赖故障按下面的授权候选规则降级。启用 RAG 后初始化失败也不静默关闭 RAG。
 
@@ -54,7 +59,7 @@ sequenceDiagram
     alt 已有可用回执
         P-->>A: 复用原结果
     else 具有本次执行资格
-        A->>S: 复验角色、当前资源与实际工具
+        A->>S: 复验工具开关、角色、当前资源与实际工具
         S-->>A: 工具结果
         A->>P: 完成 Operation 与观察
     else 外部副作用未知

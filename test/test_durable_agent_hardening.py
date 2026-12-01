@@ -806,14 +806,21 @@ async def test_trusted_web_tool_is_denied_to_branch_even_if_listed(monkeypatch):
     assert error.value.type == 'delegation_scope_denied'
 
 
-@pytest.mark.parametrize('tool_name,group', [('web_search', 'web'), ('result__save', 'results')])
-async def test_disabled_root_tool_is_denied_before_external_action(monkeypatch, tool_name, group):
+@pytest.mark.parametrize('tool_name,global_switch', [
+    ('web_search', True), ('web_search', False), ('result__save', True),
+    ('result__save', False), ('read_file', True),
+])
+async def test_disabled_root_tool_is_denied_before_external_action(monkeypatch, tool_name, global_switch):
     from application.tool_policy import ToolPolicy, tool_policy
 
     configured = tool_policy().model_dump()
-    configured['roles']['main']['groups'] = tuple(
-        name for name in configured['roles']['main']['groups'] if name != group
-    )
+    if global_switch:
+        configured['tools'][tool_name]['enabled'] = False
+    else:
+        group = configured['tools'][tool_name]['group']
+        configured['roles']['main']['groups'] = tuple(
+            name for name in configured['roles']['main']['groups'] if name != group
+        )
     policy = ToolPolicy.model_validate(configured)
     monkeypatch.setattr('agent_activities.runtime.tool_policy', lambda: policy)
     item = request()
@@ -886,12 +893,14 @@ async def test_tool_selection_failure_blocks_model_dispatch(tmp_path, failure_ki
 
 @pytest.mark.parametrize('source,execution_role', [('chat', 'root'), ('work', 'root'), ('work', 'subagent')])
 @pytest.mark.parametrize('selection_status', ['degraded', 'no_eligible_tools'])
-async def test_manifest_preserves_main_delegation_boundaries_and_audit(tmp_path, monkeypatch, caplog, source, execution_role, selection_status):
+@pytest.mark.parametrize('disabled', [False, True])
+async def test_manifest_preserves_main_delegation_boundaries_and_audit(tmp_path, monkeypatch, caplog, source, execution_role, selection_status, disabled):
     import json
     import logging
 
     from agent_activities.composition import compose_capabilities
     from agent_workflows.contracts import ModelDecisionInput
+    from application.tool_policy import ToolPolicy, tool_policy
     from brain.contracts import BrainDecision
     from sandbox.sandbox_manager import SandboxManager
 
@@ -936,11 +945,27 @@ async def test_manifest_preserves_main_delegation_boundaries_and_audit(tmp_path,
     })
     actions = ActionRuntime(sandbox_manager=manager, tool_rag_top_k=2)
     brain = Brain()
+    capabilities = compose_capabilities(None, services=frozenset({'research', 'html', 'text'}))
+    if disabled:
+        configured = tool_policy().model_dump()
+        for name in ('web_search', 'result__save', 'capability__research__v1', 'delegate_work'):
+            configured['tools'][name]['enabled'] = False
+        if source == 'chat':
+            configured['tools']['respond_directly']['enabled'] = False
+        policy = ToolPolicy.model_validate(configured)
+        capabilities.tool_policy = policy
+        monkeypatch.setattr('agent_activities.runtime.tool_policy', lambda: policy)
     durable = DurableAgentActivities(context_bindings=bindings, store=ModelStore(ToolOperationState('started', None)),
         loader=None, brain=brain, actions=actions, event_factory=EventFactory(), resource_prep=ResourcePrep(), lifecycle=None,
-        capabilities=compose_capabilities(None, services=frozenset({'research', 'html', 'text'})), web_tools=object())
+        capabilities=capabilities, web_tools=object())
     caplog.set_level(logging.INFO)
     try:
+        if disabled and source == 'chat':
+            with pytest.raises(ApplicationError) as error:
+                await durable.model_decision(item)
+            assert error.value.type == 'tool_policy_denied'
+            assert brain.manifest is None
+            return
         await durable.model_decision(item)
         audit = next(r for r in caplog.records if getattr(r, 'event', '') == 'tool_manifest_selected')
         assert audit.status == selection_status
@@ -951,13 +976,14 @@ async def test_manifest_preserves_main_delegation_boundaries_and_audit(tmp_path,
             assert brain.availability['delegatable_tools'] == []
         else:
             assert audit.manifest_tool_count > audit.ordinary_candidate_count
-            assert 'web_search' in brain.manifest
-            assert 'result__save' in brain.manifest
+            assert ('web_search' in brain.manifest) is not disabled
+            assert ('result__save' in brain.manifest) is not disabled
+            assert ('capability__research__v1' in brain.manifest) is not disabled
             if source == 'chat':
                 assert 'respond_directly' in brain.manifest
                 assert 'delegate_work' not in brain.manifest
             else:
-                assert 'delegate_work' in brain.manifest
+                assert ('delegate_work' in brain.manifest) is not disabled
                 assert 'respond_directly' not in brain.manifest
                 assert 'fs_write' not in brain.availability['delegatable_tools']
         if selection_status == 'degraded':

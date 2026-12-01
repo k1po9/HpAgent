@@ -217,6 +217,7 @@ def build_tool_catalog(*, work_commands, mcp_manager=None, skill_definitions=(),
     policy still decide which definitions any actual Execution may use.
     """
     from application.main_agent import create_main_work_tools
+    from application.tool_policy import tool_policy
     from sandbox.tools.local import LOCAL_TOOL_FACTORIES
     from sandbox.tools.local.file_analysis import create_file_analysis_tools
     from sandbox.tools.local.file_read import create_file_read_tools
@@ -226,12 +227,17 @@ def build_tool_catalog(*, work_commands, mcp_manager=None, skill_definitions=(),
     from sandbox.tools.routing.contracts import routing_for
     from sandbox.tools.skills.engine import build_skill_tool_from_definition
 
-    catalog = ToolDefinitionCatalog()
+    policy = tool_policy()
+    catalog = ToolDefinitionCatalog(
+        excluded_names=frozenset(name for name in policy.tools if not policy.is_enabled(name))
+    )
     for source in incomplete_sources:
         catalog.mark_incomplete(source)
 
     def add(tools, category):
         for tool in tools:
+            if category in {"mcp", "skill"} and tool.name in policy.tools:
+                continue
             catalog.add(tool, category=category, routing=routing_for(tool, category))
 
     # Definitions do not grant file access or host-shell authorization. Keeping
@@ -302,6 +308,9 @@ async def _init_dependencies(
      10. Shared BrainEngine + ActionRuntime capabilities
      11. scheduled reflection / metrics application services
     """
+    from application.tool_policy import tool_policy
+
+    tool_policy()  # Validate before opening resources, even with tool retrieval disabled.
     # Hard gate: no shared-worktree Agent process starts without an explicit,
     # validated isolation topology and its OS process lock.
     workspace_isolation = WorkspaceIsolationRuntime(

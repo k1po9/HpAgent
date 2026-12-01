@@ -45,11 +45,14 @@ def _tool_definition_hash(definition: dict | BaseTool) -> str:
 class ToolDefinitionCatalog:
     """Worker-owned declarations, independent of Execution binding/authorization."""
 
-    def __init__(self):
+    def __init__(self, *, excluded_names: frozenset[str] = frozenset()):
         self._definitions: dict[str, dict] = {}
         self._incomplete_sources: set[str] = set()
+        self.excluded_names = excluded_names
 
     def add(self, tool: BaseTool, *, category: str, routing: ToolRoutingSpec) -> None:
+        if tool.name in self.excluded_names:
+            return
         if tool.name in self._definitions:
             raise ValueError(f"duplicate tool name: {tool.name}")
         payload = _tool_definition_payload(tool, routing)

@@ -5,20 +5,20 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 
 def harness_tool_names() -> frozenset[str]:
     # Import only when loading policy, after Activity composition modules exist.
-    # Capability identities and versions come from the trusted catalog once.
     from agent_activities.composition import capability_registrations
+    from agent_activities.result_tools import NAMES as RESULT_TOOLS
+    from agent_activities.web_tools import NAMES as WEB_TOOLS
+    from agent_workflows.delegation_contracts import DELEGATE_TOOL
+    from application.main_response import RESPOND
 
-    return frozenset({
-        "web_search", "web_fetch", "delegate_work",
-        "result__adopt", "result__save", "result__evidence",
-        *(entry.binding.tool_name for entry in capability_registrations()),
-    })
-
+    return WEB_TOOLS | RESULT_TOOLS | {
+        DELEGATE_TOOL, RESPOND, *(entry.binding.tool_name for entry in capability_registrations()),
+    }
 
 
 class ToolPolicyError(ValueError):
@@ -37,19 +37,14 @@ class PolicyYamlLoader(yaml.SafeLoader):
 class ToolGroup(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     description: str = Field(min_length=1)
-    tools: tuple[str, ...] = ()
     category: Literal["mcp", "skill"] | None = None
     exposure: Literal["existing", "always", "semantic"]
 
-    @model_validator(mode="after")
-    def validate_members(self):
-        if bool(self.tools) == bool(self.category) or len(set(self.tools)) != len(self.tools):
-            raise ValueError("工具组必须指定不重复的工具名列表或一个动态类别")
-        if any(not name.strip() for name in self.tools):
-            raise ValueError("工具名不能为空")
-        if set(self.tools) & harness_tool_names() and self.exposure != "always":
-            raise ValueError("根执行追加的专用工具只支持 always；可通过角色工具组关闭")
-        return self
+
+class BuiltinTool(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    enabled: StrictBool
+    group: str
 
 
 class AgentTools(BaseModel):
@@ -61,7 +56,8 @@ class AgentTools(BaseModel):
 
 class ToolPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
-    schema_version: Literal[1]
+    schema_version: Literal[2]
+    tools: dict[str, BuiltinTool]
     groups: dict[str, ToolGroup]
     roles: dict[str, AgentTools]
 
@@ -70,10 +66,12 @@ class ToolPolicy(BaseModel):
         expected = {"main", "worker", "subagent", "research", "html", "planning", "evaluation", "tool_summary", "memory_rewrite"}
         if set(self.roles) != expected:
             raise ValueError("必须配置全部已支持的 agent 角色")
-        names = [name for group in self.groups.values() for name in group.tools]
         categories = [group.category for group in self.groups.values() if group.category]
-        if len(names) != len(set(names)) or len(categories) != len(set(categories)):
-            raise ValueError("工具名或动态类别不能分属多个组")
+        if len(categories) != len(set(categories)):
+            raise ValueError("动态工具类别不能分属多个组")
+        for name, spec in self.tools.items():
+            if spec.group not in self.groups or self.groups[spec.group].category is not None:
+                raise ValueError(f"内置工具 {name} 引用了未知或动态工具组 {spec.group}")
         for role, spec in self.roles.items():
             if len(set(spec.groups)) != len(spec.groups) or set(spec.groups) - self.groups.keys():
                 raise ValueError(f"角色 {role} 引用了重复或未知的工具组")
@@ -84,13 +82,16 @@ class ToolPolicy(BaseModel):
                 raise ValueError(f"角色 {role} 的授予方式不受支持")
         return self
 
+    def is_enabled(self, name: str) -> bool:
+        spec = self.tools.get(name)
+        return spec is not None and spec.enabled
+
     def group_for(self, name: str, category: str | None = None) -> str | None:
-        for key, group in self.groups.items():
-            if name in group.tools:
-                if category in {"mcp", "skill"}:
-                    return None
-                return key
-        if category in {"mcp", "skill"}:
+        spec = self.tools.get(name)
+        dynamic = category in {"mcp", "skill"}
+        if spec is not None:
+            return spec.group if spec.enabled and not dynamic else None
+        if dynamic:
             return next((key for key, group in self.groups.items() if group.category == category), None)
         return None
 
@@ -112,6 +113,8 @@ def agent_role(source_kind: str, execution_role: str = "root") -> str:
 
 def load_tool_policy(path: Path) -> ToolPolicy:
     from agent_activities.composition import capability_registrations
+    from agent_workflows.delegation_contracts import DELEGATE_TOOL
+    from application.main_response import RESPOND
     from sandbox.tools.routing.contracts import NATIVE_ROUTING_SPECS
 
     with path.open(encoding="utf-8") as stream:
@@ -119,27 +122,32 @@ def load_tool_policy(path: Path) -> ToolPolicy:
     if not isinstance(data, dict) or type(data.get("schema_version")) is not int:
         raise ToolPolicyError("工具配置必须包含整数 schema_version")
     policy = ToolPolicy.model_validate(data)
-    declared = {name for group in policy.groups.values() for name in group.tools}
-    unknown = declared - NATIVE_ROUTING_SPECS.keys() - harness_tool_names()
+    harness = harness_tool_names()
+    known = NATIVE_ROUTING_SPECS.keys() | harness
+    unknown = policy.tools.keys() - known
     if unknown:
         raise ToolPolicyError("配置包含未注册工具：" + ", ".join(sorted(unknown)))
-    missing = NATIVE_ROUTING_SPECS.keys() - declared
+    missing = known - policy.tools.keys()
     if missing:
-        raise ToolPolicyError("原生工具缺少归属组：" + ", ".join(sorted(missing)))
+        raise ToolPolicyError("内置工具缺少配置：" + ", ".join(sorted(missing)))
+    for name in harness:
+        if policy.groups[policy.tools[name].group].exposure != "always":
+            raise ToolPolicyError(f"根执行工具 {name} 的工具组只支持 always")
     work_tools = {name for name, spec in NATIVE_ROUTING_SPECS.items() if spec.capability.startswith("work.")}
     forbidden = {
-        "main": {"delegate_work"} | {
+        "main": {DELEGATE_TOOL} | {
             entry.binding.tool_name for entry in capability_registrations()
             if "chat" not in entry.definition.allowed_surfaces
         },
-        "worker": work_tools | {
+        "worker": work_tools | {RESPOND} | {
             entry.binding.tool_name for entry in capability_registrations()
             if "work" not in entry.definition.allowed_surfaces
         },
-        "subagent": work_tools | harness_tool_names(),
+        "subagent": work_tools | harness,
     }
     for role, names in forbidden.items():
-        if any(policy.allows(role, name) for name in names):
+        # Validate the assignment even while a tool is disabled.
+        if any(policy.tools[name].group in policy.roles[role].groups for name in names):
             raise ToolPolicyError(f"角色 {role} 的工具分配超出服务端执行边界")
     return policy
 
@@ -152,4 +160,4 @@ def tool_policy() -> ToolPolicy:
     try:
         return load_tool_policy(path)
     except (OSError, ValueError, yaml.YAMLError) as exc:
-        raise ToolPolicyError(f"工具分配配置无效或不可读取：{path}") from exc
+        raise ToolPolicyError(f"工具分配配置无效或不可读取：{path}；{exc}") from exc

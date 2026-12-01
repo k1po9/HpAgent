@@ -18,15 +18,16 @@ Main（Web / QQ）、Generic Work 和子执行在共享 Context Activity 中注�
 `Asia/Shanghai` 实时时钟，作为调用时刻信息，不替换解释相对时间的固定执行／消息基准；
 Research 的冻结提示词保持原值，时钟作为独立 system 消息发送。修改配置后需重启相关 Worker 才会用于新上下文。
 
-[config/agent_tools.yaml](../../config/agent_tools.yaml) 是实际执行的工具分配配置；[config/prompts/agents.yaml](../../config/prompts/agents.yaml) 保存对应中文角色与阶段提示词。两者均按仓库 `src/` 或主 Worker 平铺目录布局定位应用根目录，进程首次读取后缓存；修改后需重启相关 Worker，不热更新已有模型快照和上下文。
+[config/agent_tools.yaml](../../config/agent_tools.yaml) 使用 `schema_version: 2`。切换版本时一并部署新版 Worker 和配置。主 Worker 启动时读取并校验配置，即使关闭工具向量检索也会校验。进程内缓存策略，修改后需重启使用该配置的 Worker，已有模型快照与上下文保留原样。
 
-- `groups` 定义工具用途、准确 `tools` 名称或动态 `category`（`mcp` / `skill`），每个工具或动态类别只属于一个组。所有原生工具须有归属；拼写错误、未知角色/工具/组、重复 YAML 键及不支持的授予方式直接报错，不回退到宽松策略。
-- `roles.<角色>.groups` 决定该角色允许的工具组。关闭某角色的研究能力，可从该角色列表移除 `research`，仍保留组定义供其他角色使用；关闭代码写入同理移除 `code_write`，Shell 需另外移除 `shell`。分配不会创建实现或跳过服务、渠道、文件范围、预算与审批检查。
-- `exposure=existing` 保留工具原有常驻、文件入口或按需检索规则；`always` 改为满足运行条件后常驻；`semantic` 改为按需检索。检索总上限仍生效，常驻/入口工具过多时报配置错误。复杂能力、联网、结果管理和委派属于根执行追加工具，只支持 `always`，通过移除角色的组来关闭。
-- Main 与 Worker 的 `grant=configured` 从配置组取工具，但不能越过服务端角色边界：Main 不获得后台分支委派或 Work 专用文字发布，Worker 不获得 Work 管理；只读子 agent 使用 `parent_read_only_subset`，不能改成自行授予全部工具。父侧填写的分支工具仍须通过服务器核验，文件/目录引用不等于授权。
-- Research 合成、HTML 生成、规划、评估、工具摘要和记忆查询改写模型固定为 `grant=none`、空工具组；它们使用固定服务端流程，不因配置存在而变成工具循环 agent。MCP/Skill 工具不能以原生或专用工具的同名名称跨类别取得分配。
+- `tools.<工具名>` 为每个内置模型工具声明一次 `enabled: true/false` 和 `group`。例如在 `tools.web_search` 中把 `enabled` 改成 `false`，它会从所有角色的注册、检索和模型清单中移除，直接调用也会被拒绝。`groups` 保存组描述和 `exposure`；MCP、Skill 两个动态组继续使用 `category` 与原有开关。配置校验拒绝工具缺失、未知工具或组、重复键、非布尔开关及不适用的角色授予。
+- `roles.<角色>.groups` 决定角色可用组，仅在工具全局启用时有效。只收回一个角色的整组权限时从其组列表移除该组。Main 不获得后台委派、Work 专用文字发布，Generic Work 不获得 Work 管理或 Main 终结动作。`subagent` 继续使用 `parent_read_only_subset`，其工具须由父实际授予且为可信只读。Research、HTML、规划、评估、工具摘要和记忆查询改写继续固定为空组。
+- `exposure=existing` 保留原有常驻、文件入口和按需选择规则；`always` 在运行条件满足后常驻，`semantic` 使用按需检索。普通工具仍受检索上限约束。根执行追加工具的组须使用 `always`。启用一个工具仍需满足渠道、服务、文件、预算等限制。
+- 关闭 `respond_directly`（或收回 Main 的 `main_response` 组）后，使用 `tool_first_v1` 的 Main Run 会在发模型请求前报工具策略拒绝。该协议需要可信回答回执来提交终态。
 
-配置减少权限后，新的工具使用按当前分配检查；已提交的工具回执不会重新执行，已登记的复杂能力实例按原不可变契约恢复，不因配置变化重新发送模型请求。修改提示词时对照组用途和角色列表；真正发给模型的本轮工具清单还受服务和检索限制，不能把允许列表理解成始终可用。
+在仓库根执行 `python scripts/check/tool-permission-matrix.py` 查看 Markdown 权限矩阵。它读取实际配置和可信目录，展示 Web Main、QQ Main、Generic Work、Subagent 的开关、角色、渠道和父级授权条件。它只做离线计算，每轮实际工具清单仍取决于现场服务、资源和检索。
+
+新工具操作按当前配置授权。已提交的回执可复用。关闭专业能力后，模型与固定父流程的新调用准入均拒绝；已登记的调用保留原有恢复契约，Temporal 仍登记恢复所需的 Workflow 与 Activity。提示词见 [config/prompts/agents.yaml](../../config/prompts/agents.yaml)。
 
 上线前的取值检查归[部署指南](../operations/deployment.md#启动前检查)，Compose 可插值的全部变量集中在[.env.example](../../.env.example)。本页维护各配置入口的语义。
 

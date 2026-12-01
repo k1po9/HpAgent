@@ -582,8 +582,9 @@ async def test_new_candidate_capability_uses_unchanged_tool_workflow(urls, accou
     monkeypatch.setattr(composition, 'capability_registrations', lambda **_: (registration,))
     binding = registration.binding
     configured['groups']['test_additional'] = {
-        'description': 'Isolated extension fixture', 'tools': [binding.tool_name], 'exposure': 'always',
+        'description': 'Isolated extension fixture', 'exposure': 'always',
     }
+    configured["tools"][binding.tool_name] = {"enabled": True, "group": "test_additional"}
     for role in ('main', 'worker'):
         configured['roles'][role]['groups'] += ('test_additional',)
     catalog = composition.compose_capabilities(AgentDataStore(urls[2]), services=frozenset())

@@ -206,6 +206,18 @@ async def test_incomplete_catalog_cannot_delete_existing_tools(store_factory, tm
     assert store._collection.get()['ids'] == ['search']
 
 
+async def test_incomplete_catalog_cannot_restore_excluded_tools(store_factory, tmp_path):
+    from sandbox.tools.registry import ToolDefinitionCatalog
+
+    store = await store_factory(tmp_path)
+    await store.sync(_catalog([_tool()]), FakeEmbeddingClient())
+    catalog = ToolDefinitionCatalog(excluded_names=frozenset({'search'}))
+    catalog.mark_incomplete('mcp')
+    await store.sync(catalog, FakeEmbeddingClient())
+    assert store._collection.get()['ids'] == []
+    assert (await store_factory(tmp_path))._collection.get()['ids'] == []
+
+
 async def test_staging_write_failure_preserves_previous_collection(store_factory, tmp_path, monkeypatch):
     from chromadb.api.models.Collection import Collection
 

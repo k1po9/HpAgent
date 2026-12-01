@@ -28,13 +28,17 @@ from workspace.execution import ExecutionResourceService
 pytestmark = pytest.mark.postgres
 
 
-async def test_disabled_capability_blocks_new_invocation_but_preserves_registered_recovery(urls, account_id, owner):
+@pytest.mark.parametrize("global_switch", [False, True])
+async def test_disabled_capability_blocks_new_invocation_but_preserves_registered_recovery(urls, account_id, owner, global_switch):
     run = chat(urls, account_id)
     tool = tool_input(urls, account_id, run)
     probe = capability_activities(urls[2])
     allowed = probe.tool_policy
     config = allowed.model_dump()
-    config["roles"]["main"]["groups"] = tuple(group for group in config["roles"]["main"]["groups"] if group != "test_echo")
+    if global_switch:
+        config["tools"][tool.tool_call.name]["enabled"] = False
+    else:
+        config["roles"]["main"]["groups"] = tuple(group for group in config["roles"]["main"]["groups"] if group != "test_echo")
     denied = ToolPolicy.model_validate(config)
     probe.tool_policy = denied
     with execution(urls, account_id, run) as (_, _, token):
@@ -49,12 +53,16 @@ async def test_disabled_capability_blocks_new_invocation_but_preserves_registere
         assert replayed.child == registered.child
 
 
-async def test_disabled_delegation_cannot_create_children(urls, account_id, commands, owner, monkeypatch):
+@pytest.mark.parametrize("global_switch", [False, True])
+async def test_disabled_delegation_cannot_create_children(urls, account_id, commands, owner, monkeypatch, global_switch):
     from agent_activities import delegation
 
     _, run, store, root, _, token = setup(commands, account_id, urls)
     configured = tool_policy().model_dump()
-    configured["roles"]["worker"]["groups"] = tuple(group for group in configured["roles"]["worker"]["groups"] if group != "delegation")
+    if global_switch:
+        configured["tools"]["delegate_work"]["enabled"] = False
+    else:
+        configured["roles"]["worker"]["groups"] = tuple(group for group in configured["roles"]["worker"]["groups"] if group != "delegation")
     policy = ToolPolicy.model_validate(configured)
     monkeypatch.setattr(delegation, "tool_policy", lambda: policy)
     probe = DelegationActivities(store, RunBudgetService(urls[2]))

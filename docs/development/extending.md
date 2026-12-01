@@ -5,7 +5,7 @@
 ## 添加普通工具
 
 1. 在[工具来源](../../src/sandbox/tools/)声明可信 Pydantic 参数、名称、结果与副作用类别。原生工具看[工厂映射](../../src/sandbox/tools/local/__init__.py)和[路由约定](../../src/sandbox/tools/routing/contracts.py)。文件工具从当前 Run 的候选、操作权限与输出发布入口取资源。
-2. 核对 [Worker 声明目录](../../src/bootstrap/worker_dependencies.py)和 [SandboxManager](../../src/sandbox/sandbox_manager.py)的 Execution 实例注册。将名字分配到 [agent_tools.yaml](../../config/agent_tools.yaml) 的目标角色。描述与参数 schema 由可信实现提供，角色配置不授予资源权限。
+2. 核对 [Worker 声明目录](../../src/bootstrap/worker_dependencies.py)和 [SandboxManager](../../src/sandbox/sandbox_manager.py)的 Execution 实例注册。在 [agent_tools.yaml](../../config/agent_tools.yaml) 的 `tools` 中声明一次开关和归属组，再核对目标角色是否允许该组。描述与参数 schema 由可信实现提供，角色配置不授予资源权限。
 3. 检查无资源、越权、选择降级和正常结果。写入型工具应验证原 Operation 重放、取消与未知副作用。参考[工具契约](../architecture/tools.md)和[现有注册测试](../../test/test_tool_registration_contract.py)。
 
 ## 添加 MCP 或 Instruction Skill
@@ -17,7 +17,7 @@ Instruction Skill 按 [SKILL.md 解析器](../../src/sandbox/tools/skills/skillm
 ## 添加可组合能力
 
 1. 对照 [CapabilityDefinition](../../src/run_domain/capability_contracts.py)声明版本、输入、服务、结果与约束。从现有 [Text](../../src/agent_activities/text_result.py) 或 [HTML](../../src/web_artifacts/local.py)找最贴近的实现。
-2. 在[静态组合目录](../../src/agent_activities/composition.py)登记 definition、binding、Workflow、Activity 和队列。由[组合根](../../src/bootstrap/durable_runtime.py)注入实现，更新被允许的角色分配。检查未配置服务也能注册兼容历史，准入仍应拒绝不可运行的调用。
+2. 在[静态组合目录](../../src/agent_activities/composition.py)登记 definition、binding、Workflow、Activity 和队列。由[组合根](../../src/bootstrap/durable_runtime.py)注入实现，在工具配置声明开关与归属组，再检查组的角色分配。检查未配置服务也能注册兼容历史，准入仍应拒绝不可运行的调用。
 3. 使用共享 invocation、segment 和 Operation 边界。父侧通过准确 ResultRef 采用、保存和登记证据。覆盖取消、重复响应、过期 fence 和父 revision。[能力结果契约](../architecture/capabilities.md#父侧采用与验收)
 
 ## 修改顶层策略、应用命令或 Workflow
