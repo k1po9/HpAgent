@@ -18,16 +18,26 @@ Main（Web / QQ）、Generic Work 和子执行在共享 Context Activity 中注�
 `Asia/Shanghai` 实时时钟，作为调用时刻信息，不替换解释相对时间的固定执行／消息基准；
 Research 的冻结提示词保持原值，时钟作为独立 system 消息发送。修改配置后需重启相关 Worker 才会用于新上下文。
 
-[config/agent_tools.yaml](../../config/agent_tools.yaml) 使用 `schema_version: 2`。切换版本时一并部署新版 Worker 和配置。主 Worker 启动时读取并校验配置，即使关闭工具向量检索也会校验。进程内缓存策略，修改后需重启使用该配置的 Worker，已有模型快照与上下文保留原样。
+主 Worker 启动时统一读取下表配置，关闭工具向量检索时也会校验。策略在进程内缓存，修改后重启相关 Worker 生效。已有模型快照与工具回执保留原样。
 
-- `tools.<工具名>` 为每个内置模型工具声明一次 `enabled: true/false` 和 `group`。例如在 `tools.web_search` 中把 `enabled` 改成 `false`，它会从所有角色的注册、检索和模型清单中移除，直接调用也会被拒绝。`groups` 保存组描述和 `exposure`；MCP、Skill 两个动态组继续使用 `category` 与原有开关。配置校验拒绝工具缺失、未知工具或组、重复键、非布尔开关及不适用的角色授予。
-- `roles.<角色>.groups` 决定角色可用组，仅在工具全局启用时有效。只收回一个角色的整组权限时从其组列表移除该组。Main 不获得后台委派、Work 专用文字发布，Generic Work 不获得 Work 管理或 Main 终结动作。`subagent` 继续使用 `parent_read_only_subset`，其工具须由父实际授予且为可信只读。Research、HTML、规划、评估、工具摘要和记忆查询改写继续固定为空组。
-- `exposure=existing` 保留原有常驻、文件入口和按需选择规则；`always` 在运行条件满足后常驻，`semantic` 使用按需检索。普通工具仍受检索上限约束。根执行追加工具的组须使用 `always`。启用一个工具仍需满足渠道、服务、文件、预算等限制。
-- 关闭 `respond_directly`（或收回 Main 的 `main_response` 组）后，使用 `tool_first_v1` 的 Main Run 会在发模型请求前报工具策略拒绝。该协议需要可信回答回执来提交终态。
+| 配置 | 字段与取值 |
+| --- | --- |
+| [Native](../../config/tools/native.yaml) | `tools.<内置工具名>.enabled` 为必填布尔值。每个注册的内置工具恰有一项；工具描述、参数和实现由代码提供。 |
+| [MCP 工具](../../config/tools/mcp.yaml) | 顶层 `enabled` 与 `tools` 必填。每个条目必填 `enabled`、`server`、`remote_name`，可选 `hint`、`enrich`、`side_effect_class`、`idempotency_key_argument`。 |
+| [Skill](../../config/tools/skills.yaml) | 顶层 `enabled`、`root`、`skills` 必填。每项填 `enabled` 和相对于 `root` 的 `path`；`root` 相对于项目根。 |
+| [Rules](../../config/tools/rules.yaml) | `groups.<组名>` 的 `description`、`tools`、`exposure` 必填。每个角色填写 `description`、`groups`、`grant`。组可以混合工具来源，每个 ID 恰好出现一次。 |
 
-在仓库根执行 `python scripts/check/tool-permission-matrix.py` 查看 Markdown 权限矩阵。它读取实际配置和可信目录，展示 Web Main、QQ Main、Generic Work、Subagent 的开关、角色、渠道和父级授权条件。它只做离线计算，每轮实际工具清单仍取决于现场服务、资源和检索。
+开关使用 YAML 布尔值 `true` 或 `false`。这些文件没有版本字段；未知键、重复键、跨来源重复 ID、未归组的工具、未知工具、角色或组均会使配置加载失败。工具 ID 为 1–64 位 ASCII 字母、数字、下划线或连字符。仓库默认关闭 MCP 和 Skill。启用或关闭现有工具只需修改工具来源的配置；首次声明一个新 ID 时还需在 Rules 指定归属组。
 
-新工具操作按当前配置授权。已提交的回执可复用。关闭专业能力后，模型与固定父流程的新调用准入均拒绝；已登记的调用保留原有恢复契约，Temporal 仍登记恢复所需的 Workflow 与 Activity。提示词见 [config/prompts/agents.yaml](../../config/prompts/agents.yaml)。
+Skill 项路径支持 `<name>.yaml` 和 `<name>/SKILL.md`，ID 用 `skill__` 加文件名或目录名（连字符换成下划线）。YAML 的 `name` 须与文件名一致，Markdown 的 frontmatter `name` 须与目录名一致。Worker 只读取全局和单项均开启的文件；缺失或无效文件会报告配置错误。原生 YAML 的 `type: instruction` 或无 `pipeline` 字段的 `SKILL.md` 可进入目录。
+
+- `roles.<角色>.groups` 决定角色可用组。Main 与 Worker 使用 `grant: configured`，Subagent 使用 `parent_read_only_subset`，固定流程角色使用 `none` 和空组。Main 不获得后台委派和 Work 专用文字发布，Generic Work 不获得 Work 管理或 Main 终结动作。Subagent 还须获得父级实际清单授权，且工具具有可信只读分类。
+- `exposure: existing` 保留工具原有常驻、文件入口和按需选择规则。`always` 使满足运行条件的工具常驻，`semantic` 使用按需选择。根执行追加工具的组使用 `always`。角色允许后仍需满足服务、渠道、文件、分支、预算和本轮选择条件。
+- 关闭 `respond_directly`，或收回 Main 的 `main_response` 组后，使用 `tool_first_v1` 的 Main Run 会在发模型请求前报工具策略拒绝。该协议需要可信回答回执来提交终态。
+
+在仓库根执行 `python scripts/check/tool-permission-matrix.py` 查看 Markdown 权限矩阵。矩阵使用实际配置和内置目录，展示 Web Main、QQ Main、Generic Work、Subagent 的开关、角色、渠道和父级授权条件。MCP 是否公布工具和 Skill 是否成功加载以 Worker 启动结果为准。
+
+新工具操作按当前配置授权。已提交回执可复用。关闭专业能力后，模型与固定父流程的新调用准入均拒绝；已登记的调用保留原有恢复契约，Temporal 仍登记恢复所需的 Workflow 与 Activity。工具提示词单独维护。[角色提示词](../../config/prompts/agents.yaml)
 
 上线前的取值检查归[部署指南](../operations/deployment.md#启动前检查)，Compose 可插值的全部变量集中在[.env.example](../../.env.example)。本页维护各配置入口的语义。
 
@@ -255,7 +265,7 @@ API 不再透传无人消费的文件直读/清理变量；Document Worker 使�
 
 完整的用途、供应商、变量、调用位置和脱敏检查见[模型分工表](model-routing.md)。Research报告与HTML成果共用chat，长期记忆是独立的Hindsight配置，reasoning不自动被业务选用。
 
-`config/models.yaml` 定义 Provider，以及 `fast`、`chat`、`embedding`、`image`、`reasoning` 的有序 Model Chain 和一个 Reranker。Provider Entry 包含 API Format 和环境变量引用，凭据只保存在 `.env`。同一文件还声明 Tool Retrieval、MCP Config Path 和 Skill Path；旧 Surface Override 不参与正式调用。
+`config/models.yaml` 定义 Provider，以及 `fast`、`chat`、`embedding`、`image`、`reasoning` 的有序 Model Chain 和一个 Reranker。Provider Entry 包含 API Format 和环境变量引用，凭据只保存在 `.env`。同一文件还声明工具向量检索和重排配置；旧 Surface Override 不参与正式调用。
 
 模型 YAML 条目接受非空文本 `access_tier`，省略时仍为 `standard`；该字段进入已有
 ModelEndpoint / CredentialManager / ResourcePool 权限校验，不放入供应商 `extra_body`。
@@ -270,7 +280,20 @@ ModelEndpoint / CredentialManager / ResourcePool 权限校验，不放入供应�
 
 ## MCP
 
-`config/mcp/servers.yaml` 声明 MCP Process/Endpoint 与环境变量引用。使用 `python scripts/check/mcp-health.py` 验证语法和初始化。
+[Server 配置](../../config/mcp/servers.yaml) 的顶层为 `servers`，每项必填布尔值 `enabled`。连接字段如下。
+
+| 字段 | 取值 |
+| --- | --- |
+| `transport` | `http`（默认）、`sse` 或 `stdio`。以 `/sse` 结尾的 URL 保留自动识别。 |
+| `url`、`headers` | HTTP/SSE 必填 `url`，`headers` 默认空映射。 |
+| `command`、`args`、`env`、`cwd` | stdio 必填 `command`，`args` 默认空列表，`env` 默认空映射并叠加进程环境，`cwd` 默认项目根。 |
+| `request_timeout`、`session_ttl` | 默认分别为 60 秒和 1500 秒，TTL 用于 HTTP/SSE。 |
+| `description`、`required`、`result_transform` | 描述可省略，`required` 默认 `false`，为 `true` 时给白名单内工具提供原有常驻规则，仍受 Rules 的 exposure 控制。`result_transform` 可选 `extract_content`，默认无变换。 |
+| `truncate_limit` | 可选正整数，默认空。保留配置值，MCP Adapter 当前未按该值截断结果。 |
+
+连接文本可以引用进程环境中的 `${NAME}`，凭据放在环境里。全局和 Server 均启用才建立连接。工具还须单独启用并被该 Server 的 `tools/list` 公布，实际调用使用 `remote_name`。新增 Server 时依次配置连接、声明工具并在 Rules 归组。副作用类别为 `read_only`、`idempotent_write` 或 `non_idempotent_write`。省略类别时工具执行保持原有的未知副作用拒绝规则；需要供应商幂等键的工具用 `idempotency_key_argument` 指定请求参数。
+
+`python scripts/check/mcp-health.py --include-disabled` 校验配置并依开关探测。对启用的服务执行初始化与 `tools/list`，报告公布的远端名、匹配的白名单 ID 和未公布的启用项。连接失败或缺少启用项会在 Worker 标记来源不完整，其他服务继续初始化。
 
 ## Web Retriever 与 Research
 

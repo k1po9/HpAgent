@@ -218,6 +218,46 @@ async def test_incomplete_catalog_cannot_restore_excluded_tools(store_factory, t
     assert (await store_factory(tmp_path))._collection.get()['ids'] == []
 
 
+async def test_worker_index_purges_disabled_and_legacy_tool_ids_during_degradation(
+    store_factory, tmp_path, monkeypatch,
+):
+    from support.tool_config import declare_mcp, default_config, install_policy
+
+    from bootstrap.worker_dependencies import build_tool_catalog
+    from sandbox.sandbox_manager import SandboxManager
+
+    config = default_config()
+    config["native"]["tools"]["fs_write"]["enabled"] = False
+    config["mcp"]["enabled"] = True
+    config["servers"]["servers"]["example"] = {"enabled": True, "url": "https://example.invalid"}
+    declare_mcp(config, "mcp__example__lookup", side_effect_class="read_only")
+    install_policy(tmp_path, monkeypatch, config)
+    store = await store_factory(tmp_path / "index")
+    embedding = FakeEmbeddingClient()
+    old = []
+    for name, category in (
+        ("fs_write", "native"), ("mcp__tavily__search", "mcp"), ("skill__pdf_processing", "skill"),
+        ("tavily-search", "mcp"), ("unlisted", "mcp"), ("mcp__example__lookup", "mcp"),
+    ):
+        tool = _tool(metadata={"category": category, "side_effect_class": "read_only"})
+        old.append(tool.model_copy(update={"name": name}))
+    await store.sync(_catalog(old), embedding)
+    await store.sync(build_tool_catalog(work_commands=object(), incomplete_sources={"mcp"}), embedding)
+    indexed = set((await store_factory(tmp_path / "index"))._collection.get()["ids"])
+    assert indexed.isdisjoint(tool.name for tool in old if tool.name != "mcp__example__lookup")
+    assert {"fs_read", "mcp__example__lookup"} <= indexed
+
+    manager = SandboxManager(nsjail_enabled=False, retriever=ToolRetriever(store, embedding))
+    try:
+        sandbox = manager.get_sandbox(manager.create_execution_sandbox("example", str(tmp_path)))
+        selection = await sandbox.select_tools("Search documents", top_k=12)
+        assert selection.status == "success"
+        assert "fs_read" in selection.audit["tools"]
+        assert set(selection.audit["tools"]).isdisjoint(tool.name for tool in old)
+    finally:
+        manager.close()
+
+
 async def test_staging_write_failure_preserves_previous_collection(store_factory, tmp_path, monkeypatch):
     from chromadb.api.models.Collection import Collection
 
@@ -879,8 +919,6 @@ async def test_worker_dependency_stack_cleans_store_on_failure_and_normal_close(
     config = AppConfig()
     config.models.tool_rag.enabled = True
     config.models.tool_rag.persist_path = str(tmp_path)
-    config.models.mcp.auto_connect = False
-    config.models.skills.enabled = False
     monkeypatch.setattr('resources.embedding.create_embedding_client', lambda _: FakeEmbeddingClient())
     monkeypatch.setattr('resources.reranker.create_reranker_client', lambda _: None)
     stores = []
@@ -1122,8 +1160,6 @@ async def test_rag_initialization_failure_is_distinct_from_disabled(tmp_path, mo
     from orchestration.config import AppConfig
 
     config = AppConfig()
-    config.models.mcp.auto_connect = False
-    config.models.skills.enabled = False
     config.models.tool_rag.enabled = False
     async with AsyncExitStack() as stack:
         _, _, retriever = await setup_tools(config, resource_stack=stack)

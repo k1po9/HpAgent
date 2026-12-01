@@ -31,7 +31,7 @@
 | `python3 scripts/check/model-map.py --env-file .env --beta` | Docker Compose、PyYAML；指定私有.env，--beta合并Beta overlay | 仅解析配置并输出脱敏用途/模型/凭据存在状态；不启动容器、不调用模型。错误不回显原始配置。详见[模型分工](../docs/reference/model-routing.md)。 |
 | `python scripts/check/models.py --help` / `bash scripts/check/models-compose.sh --help` | 模型配置与Provider凭据；后者需Docker，`--build`会构建，`--direct/--stream/-n/-c`见帮助 | **实际请求模型并产生费用**；stdout延迟/错误。只能对获准Provider运行，非法次数/类别/模式在读取凭据前失败；任一样本失败则非零退出，统计口径不变，不是业务链验收。 |
 | `python scripts/check/tool-permission-matrix.py` | 已安装开发依赖；从仓库读取工具策略 | 输出 Web Main、QQ Main、Generic Work 和 Subagent 内置工具权限矩阵，可重定向至 Markdown 文件。离线运行。 |
-| `python scripts/check/mcp-health.py --help` | MCP配置、依赖；`--server/--timeout/--json/--strict-security` | 连接外部MCP并查询工具元数据，不执行工具调用；stdout报告，安全/连接失败依选项非零。 |
+| `python scripts/check/mcp-health.py --help` | MCP Server 与工具白名单配置、依赖；`--server/--include-disabled/--timeout/--json/--strict-security` | 校验配置。仅对全局及 Server 均启用的连接执行 initialize 和 tools/list，对照工具 ID 报告缺失的启用项；配置、连接或白名单缺失按退出码报告。 |
 | `python scripts/check/qq-connectivity.py --help` | QQ官方凭据；沙箱开关`QQ_OFFICIAL_SANDBOX` | **请求官方token/gateway并等待WebSocket事件**；不作为离线测试。不输出/公开诊断中的凭据；连接失败非零。 |
 | `bash scripts/dev/mcp.sh --help` | 项目venv与本地MCP依赖；`start/--status/--stop` | 启停本地服务、写`.data/mcp.pids`；只有status只读。开发辅助，不用于生产管理。 |
 | `bash scripts/dev/reset.sh --help` | Docker/Temporal/本地进程权限；选项见帮助 | **可终止进程/Workflow或删除本地数据**；无参数也会执行重置。仅用于可丢弃开发环境。 |

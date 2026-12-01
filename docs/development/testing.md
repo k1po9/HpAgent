@@ -78,6 +78,7 @@ PYTHONPATH="$PWD:$PWD/src:$PWD/test" python3 -m pytest --require-test-services \
 | 改动 | 测试证据 |
 | --- | --- |
 | 逐工具禁用与角色授权 | [工具策略](../../test/test_agent_tool_policy.py)、[执行与最终清单](../../test/test_durable_agent_hardening.py)、[隔离 PG 的准入与恢复](../../test/work_domain/test_agent_tool_policy_pg.py) |
+| MCP 开关、发现白名单、同名隔离、Skill 文件与加载开关 | [离线注册测试](../../test/test_tool_registration_contract.py)、[MCP 检活脚本测试](../../test/test_mcp_health_script.py) |
 | 声明目录、索引、角色与降级 | [工具注册](../../test/test_tool_registration_contract.py)、[向量索引](../../test/test_tool_vector_store.py)、[ToolRouter](../../test/test_tool_router.py)、[工具策略](../../test/test_agent_tool_policy.py) |
 | 文件 Grant、CAS、发布与回收 | [隔离 PG](../../test/web_persistence/)、[Workspace API](../../test/web_api/)、[文件安全](../../test/test_file_workspace_security.py) |
 | OneBot11、群窗口、模型背景 | [传输](../../test/test_onebot11_transport.py)、[群窗口](../../test/test_group_context_v2.py)、[组装](../../test/test_group_context_assembly_v2.py)与[接收/投递](../../test/test_group_context_flow_v2.py)。真实 Redis 用例需要显式专用 GROUP_CONTEXT_TEST_REDIS_URL。 |

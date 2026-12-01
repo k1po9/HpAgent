@@ -56,7 +56,7 @@ def fingerprint():
                 raise Rejected('source symlink cannot escape frozen checkout')
             files[name] = hashlib.sha256(p.read_bytes()).hexdigest()
     migrations = {p: h for p, h in files.items() if p.startswith('persistence/migrations/')}
-    runtime = {p: h for p, h in files.items() if p.startswith(('src/', 'config/prompts/', 'scripts/acceptance/'))}
+    runtime = {p: h for p, h in files.items() if p.startswith(('src/', 'config/prompts/', 'config/tools/', 'config/mcp/', 'scripts/acceptance/'))}
     return dict(head=command(['git', 'rev-parse', 'HEAD']), tree_hash=digest(files),
                 migration_hash=digest(migrations), runtime_hash=digest(runtime), files=files,
                 migrations=migrations)
@@ -232,10 +232,26 @@ def source_precheck(directory):
     return m
 
 
+def require_disabled_dynamic_tools(config_dir):
+    src = str(ROOT / 'src')
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from application.tool_policy import ToolPolicyError, load_tool_policy
+
+    try:
+        policy = load_tool_policy(config_dir)
+    except ToolPolicyError as exc:
+        raise Rejected(f'invalid frozen tool configuration: {exc}') from None
+    for name, source in (('mcp', policy.mcp), ('skills', policy.skills)):
+        if source.enabled:
+            raise Rejected(f'the frozen {name} tools switch must be false for this batch')
+
+
 def prepare(directory, model_env, *, fixture_services=False):
     m = preflight(directory)
     if (directory / 'ownership.json').exists():
         raise Rejected('prepare is create-only; never adopt pre-existing resources')
+    require_disabled_dynamic_tools(ROOT / 'config')
     values = {} if fixture_services else exact_model_fields(model_env)
     if not fixture_services:
         (directory / 'model-authorization-check.json').write_text(json.dumps({
@@ -282,8 +298,8 @@ def prepare(directory, model_env, *, fixture_services=False):
     models = {'providers': {'siliconflow': {'base_url': BASE_URL, 'api_key': '${SILICONFLOW_API_KEY}', 'api_format': 'openai'}},
               **{route: [dict(provider='siliconflow', model=MODEL, max_tokens=8192, timeout=90,
                               extra_body={'enable_thinking': False})] for route in ('chat', 'fast', 'reasoning')},
-              'embedding': [], 'image': [], 'tool_rag': {'enabled': False, 'top_k': 12}, 'mcp': {'auto_connect': False},
-              'skills': {'enabled': False}, 'channel_overrides': {'web': {'max_tokens': 8192, 'timeout': 90, 'stream': False}}}
+              'embedding': [], 'image': [], 'tool_rag': {'enabled': False, 'top_k': 12},
+              'channel_overrides': {'web': {'max_tokens': 8192, 'timeout': 90, 'stream': False}}}
     (directory / 'models.json').write_text(json.dumps(models))
     (directory / 'app.json').write_text(json.dumps(dict(channels={'enabled': []}, hindsight={'enabled': False},
          sandbox={'native_tools_enabled': False, 'nsjail_enabled': False},

@@ -74,4 +74,4 @@ Web Retriever v1 已冻结，模块设计与边界见[设计总结](../architect
 
 Main 使用 web_search/web_fetch，provider=auto 读取配置，quick/standard 控制大小；本地默认 Text，进程内 `FetchRequest(format="markdown")` 可显式选择 Markdown v3。DeepSeek Fetch 仅支持 Markdown 且最终 URL 未知，严格来源 Research 保持 local。共享本地抓取需要公网直连，不提供代理或浏览器回退。配置修改与部署生效分别处理。
 
-包含 Tool-first / 交付格式变更的版本上线前须先核对完整迁移链与校验和、API 与主 Worker 的源码/镜像及 `config/prompts/agents.yaml`、`config/agent_tools.yaml` 指纹一致，确认 text/v1 支持 format 与两个 file.format verifier。新 Main Run 的快照需含 tool_first_v1；旧 Run/Requirement 按原冻结契约执行。只替换源码而未重启进程不能证明加载新实现；本地离线测试与隔离集成不代表生产部署或真实模型已验收。
+包含 Tool-first / 交付格式变更的版本上线前须先核对完整迁移链与校验和、API 与主 Worker 的源码/镜像及 `config/prompts/agents.yaml`、`config/tools/`、`config/mcp/servers.yaml` 指纹一致，确认 text/v1 支持 format 与两个 file.format verifier。新 Main Run 的快照需含 tool_first_v1；旧 Run/Requirement 按原冻结契约执行。只替换源码而未重启进程不能证明加载新实现；本地离线测试与隔离集成不代表生产部署或真实模型已验收。

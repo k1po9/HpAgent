@@ -59,8 +59,8 @@ def test_live_composition_and_every_captured_workflow_pass_offline_gate():
 
 def test_invalid_policy_cli_identifies_boundary_without_echoing_config(tmp_path, monkeypatch, capsys):
     config = tmp_path / 'config'
-    config.mkdir()
-    (config / 'agent_tools.yaml').write_text('schema_version: 1\nprivate_key: MUST-NOT-LEAK')
+    (config / 'tools').mkdir(parents=True)
+    (config / 'tools/native.yaml').write_text('private_key: MUST-NOT-LEAK')
     monkeypatch.setattr(registry, 'ROOT', tmp_path)
     monkeypatch.setattr(registry, 'source_violations', lambda: ([], []))
 
@@ -70,7 +70,7 @@ def test_invalid_policy_cli_identifies_boundary_without_echoing_config(tmp_path,
     monkeypatch.setattr(registry, 'capture_registries', empty_workers)
     assert registry.main() == 1
     output = capsys.readouterr().out
-    assert 'config/agent_tools.yaml' in output and 'MUST-NOT-LEAK' not in output
+    assert 'config/tools + config/mcp/servers.yaml' in output and 'MUST-NOT-LEAK' not in output
 
 
 def test_sandbox_failure_rejects_gate_with_safe_workflow_and_queue_identity(monkeypatch):

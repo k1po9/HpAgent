@@ -7,21 +7,7 @@ MCP 多传输客户端 —— 支持 HTTP / SSE / stdio 三种传输方式连接
   MCPSessionStdio  — stdio 子进程：spawn 进程，stdin/stdout JSON-RPC
   MCPToolManager   — 多 server 管理器，启动时连接 + 缓存工具列表
 
-配置格式:
-  servers:
-    # HTTP 连接
-    fetch:
-      url: "https://mcp.api-inference.modelscope.net/xxx/mcp"
-      headers:
-        Authorization: "Bearer ${TOKEN}"
-
-    # stdio 子进程连接
-    stock-sdk:
-      transport: "stdio"
-      command: "node"
-      args: ["tools/mcp/stock-sdk/dist/cli.js", "mcp"]
-      env:
-        STOCK_SDK_MCP_TOOLS: "core"
+Server 连接由 config/mcp/servers.yaml 管理，工具白名单见 config/tools/mcp.yaml。
 """
 import asyncio
 import json
@@ -35,22 +21,15 @@ from typing import Dict, List, Optional
 from urllib.parse import urljoin, urlparse
 
 import httpx
-import yaml
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field, create_model
 
+from application.tool_policy import McpServer, McpTool, McpTools
 from sandbox.tools.types import ToolResult
 
 logger = logging.getLogger("HpAgent.MCP")
 
 JSONRPC_VERSION = "2.0"
-
-# ── 工具描述增强 ──────────────────────────────────────────────────
-# 从 config/tool_enrich.yaml 加载，启动后缓存在此 dict 中。
-# key: MCP tool name, value: 追加到 description 末尾的提示文本
-_tool_enrich: dict = {}
-_tool_durable_metadata: dict[tuple[str, str], dict[str, str]] = {}
-
 
 # ── 数据结构 ────────────────────────────────────────────────────────
 
@@ -61,7 +40,6 @@ class CachedTool:
     description: str
     input_schema: dict
     server_name: str
-    result_transform: Optional[str] = None  # 结果后处理变换名，对应 RESULT_TRANSFORMS 的 key
 
 
 # ── MCP Streamable HTTP 会话 ────────────────────────────────────────
@@ -1219,7 +1197,10 @@ def _json_type_to_python(json_type: str):
     }.get(json_type, str)
 
 
-def _build_langchain_tool(cached: CachedTool, session: "MCPSession | MCPSessionSSE | MCPSessionStdio", required: bool = False) -> StructuredTool:
+def _build_langchain_tool(
+    tool_id: str, spec: McpTool, cached: CachedTool, session: "MCPSession | MCPSessionSSE | MCPSessionStdio",
+    server: McpServer,
+) -> StructuredTool:
     """从缓存的 MCP 工具定义构建 LangChain StructuredTool。"""
     schema = cached.input_schema
     properties = schema.get("properties", {})
@@ -1238,7 +1219,7 @@ def _build_langchain_tool(cached: CachedTool, session: "MCPSession | MCPSessionS
             )
 
     if fields:
-        model_name = f"mcp_{cached.server_name}_{cached.name}_args".replace("-", "_")
+        model_name = f"{tool_id}_args".replace("-", "_")
         try:
             ArgsModel = create_model(model_name, **fields)
         except Exception:
@@ -1261,225 +1242,160 @@ def _build_langchain_tool(cached: CachedTool, session: "MCPSession | MCPSessionS
                 except (json.JSONDecodeError, TypeError):
                     pass  # 解析失败则保持原值，让 Pydantic 报原始错误
 
-        result = await session.call_tool(cached.name, kwargs)
-        # 结果后处理
-        if cached.result_transform:
-            transform = RESULT_TRANSFORMS.get(cached.result_transform)
-            if transform:
-                result = transform(result)
+        if not session.is_connected:
+            return ToolResult(success=False, error=f"MCP server {spec.server} is disconnected")
+        result = await session.call_tool(spec.remote_name, kwargs)
+        if server.result_transform:
+            result = RESULT_TRANSFORMS[server.result_transform](result)
         return result
 
-    desc = f"[{cached.server_name}] {cached.description}"
-    enrich = _tool_enrich.get(cached.name, "")
-    if enrich:
-        desc += enrich
-
     return StructuredTool.from_function(
-        name=cached.name,
-        description=desc,
+        name=tool_id,
+        description=f"[{spec.server}] {cached.description}{spec.enrich or ''}",
         args_schema=ArgsModel if fields else None,
         coroutine=_call_remote,
         metadata={
-            "mcp_server": cached.server_name,
+            "mcp_server": spec.server,
+            "remote_name": spec.remote_name,
             "category": "mcp",
-            **_tool_durable_metadata.get(
-                (cached.server_name, cached.name),
-                {"side_effect_class": "unknown"},
-            ),
-            # required 参数为布尔值，表示该工具是否始终加载
-            "required": required,
+            "side_effect_class": spec.side_effect_class or "unknown",
+            "required": server.required,
+            **({"hint": spec.hint} if spec.hint is not None else {}),
+            **({"idempotency_key_argument": spec.idempotency_key_argument}
+               if spec.idempotency_key_argument is not None else {}),
         },
     )
 
 
 # ── MCP 工具管理器 ──────────────────────────────────────────────────
 
+_ENV_PATTERN = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def expand_server_environment(server: McpServer) -> tuple[dict, set[str]]:
+    """Expand values after YAML validation so credentials are never parsed as YAML."""
+    missing: set[str] = set()
+
+    def expand(value):
+        if isinstance(value, str):
+            def replace(match):
+                name = match.group(1)
+                if name not in os.environ:
+                    missing.add(name)
+                return os.getenv(name, "")
+            return _ENV_PATTERN.sub(replace, value)
+        if isinstance(value, dict):
+            return {name: expand(item) for name, item in value.items()}
+        if isinstance(value, (tuple, list)):
+            return [expand(item) for item in value]
+        return value
+
+    return expand(server.model_dump(exclude_none=True)), missing
+
+
+def build_mcp_session(name: str, cfg: dict, project_root: Path):
+    transport = cfg["transport"]
+    if transport == "stdio":
+        return MCPSessionStdio(
+            name=name,
+            command=cfg["command"],
+            args=cfg["args"],
+            env=cfg["env"],
+            cwd=cfg.get("cwd") or str(project_root),
+            timeout=cfg["request_timeout"],
+        )
+    url = cfg["url"]
+    session_class = MCPSessionSSE if transport == "sse" or url.rstrip("/").endswith("/sse") else MCPSession
+    return session_class(
+        name=name, url=url, headers=cfg["headers"],
+        timeout=cfg["request_timeout"], session_ttl=cfg["session_ttl"],
+    )
+
+
 class MCPToolManager:
-    """多 MCP Server 连接管理器（Streamable HTTP 传输）。
+    """Connect enabled servers and cache only configured, discovered tools."""
 
-    启动时连接所有 server → list_tools → 缓存为 LangChain StructuredTool。
-    运行时工具列表不变。
-
-    Usage:
-        mgr = MCPToolManager("config/mcp/servers.yaml")
-        await mgr.load_config()
-        await mgr.connect()
-        tools = mgr.get_cached_tools()
-        await mgr.disconnect()
-    """
-
-    def __init__(self, config_path: str = "config/mcp/servers.yaml"):
-        self._config_path = Path(config_path)
-        self._sessions: Dict[str, "MCPSession | MCPSessionSSE | MCPSessionStdio"] = {}
-        self._cached_tools: List[StructuredTool] = []
-        self._config: Dict = {}
-        self._keepalive_task: Optional[asyncio.Task] = None
-
-    async def load_config(self) -> Dict:
-        """加载 YAML 配置，替换 ${ENV_VAR} 占位符。"""
-        global _tool_enrich, _tool_durable_metadata
-
-        if not self._config_path.exists():
-            logger.warning("MCP config not found: %s", self._config_path)
-            return {}
-
-        raw = self._config_path.read_text(encoding="utf-8")
-        raw = re.sub(r'\$\{(\w+)\}', lambda m: os.environ.get(m.group(1), ""), raw)
-        self._config = yaml.safe_load(raw) or {}
-
-        # ── 从 servers.yaml 提取工具描述增强（每个 server 下 tools.<name>.enrich） ──
-        _tool_enrich.clear()
-        _tool_durable_metadata.clear()
-        servers = self._config.get("servers", {}) if isinstance(self._config, dict) else {}
-        allowed_classes = {
-            "read_only",
-            "idempotent_write",
-            "non_idempotent_write",
-        }
-        for server_name, server_cfg in servers.items():
-            if not isinstance(server_cfg, dict):
-                continue
-            tools = server_cfg.get("tools", {})
-            if not isinstance(tools, dict):
-                continue
-            for tool_name, tool_cfg in tools.items():
-                if not isinstance(tool_cfg, dict):
-                    continue
-                if isinstance(tool_cfg.get("enrich"), str):
-                    _tool_enrich[tool_name] = tool_cfg["enrich"]
-                side_effect_class = tool_cfg.get("side_effect_class")
-                if side_effect_class is None:
-                    continue
-                if side_effect_class not in allowed_classes:
-                    raise ValueError(
-                        f"invalid side_effect_class for MCP tool {server_name}.{tool_name}"
-                    )
-                durable_metadata = {"side_effect_class": side_effect_class}
-                idempotency_argument = tool_cfg.get("idempotency_key_argument")
-                if idempotency_argument is not None:
-                    if not isinstance(idempotency_argument, str) or not idempotency_argument:
-                        raise ValueError(
-                            "idempotency_key_argument must be a non-empty string for "
-                            f"MCP tool {server_name}.{tool_name}"
-                        )
-                    durable_metadata["idempotency_key_argument"] = idempotency_argument
-                _tool_durable_metadata[(str(server_name), str(tool_name))] = durable_metadata
-        if _tool_enrich:
-            logger.info("MCP tool enrich loaded: %d entries", len(_tool_enrich))
-
-        return self._config
+    def __init__(self, tools: McpTools, servers: dict[str, McpServer], project_root: Path):
+        self._tools = tools
+        self._servers = servers
+        self._project_root = project_root
+        self._sessions: dict[str, MCPSession | MCPSessionSSE | MCPSessionStdio] = {}
+        self._cached_tools: dict[str, StructuredTool] = {}
+        self._keepalive_task: asyncio.Task | None = None
+        self.complete = True
 
     async def connect(self) -> None:
-        """连接所有 MCP server 并缓存工具列表（并行初始化以缩短启动时间）。"""
-        servers_cfg = self._config.get("servers", {})
-        if not servers_cfg:
-            logger.info("No MCP servers configured")
+        if not self._tools.enabled:
             return
-
-        # 收集待连接 server（跳过 disabled）
-        targets: list[tuple[str, dict]] = []
-        for name, cfg in servers_cfg.items():
-            if cfg is None:
-                continue
-            if cfg.get("disabled", False):
-                logger.info("MCP '%s': disabled, skipping", name)
-                continue
-            targets.append((name, cfg))
-
-        async def _connect_and_cache(name: str, cfg: dict) -> None:
-            """并行任务：连接 + list_tools + 缓存。异常由调用方处理。"""
-            session = await self._connect_one(name, cfg)
-            cached = await session.list_tools()
-            result_transform = cfg.get("result_transform")
-            is_required = cfg.get("required", False)
-            # 批量追加到共享状态（并行安全：append + dict set 在 asyncio 协作调度下安全）
-            for ct in cached:
-                ct.result_transform = result_transform
-                tool = _build_langchain_tool(ct, session, required=is_required)
-                self._cached_tools.append(tool)
-            self._sessions[name] = session
-            logger.info("MCP '%s': %d tools cached", name, len(cached))
-
-        # 并行连接所有 server（return_exceptions 让单个失败不影响其他）
+        targets = [(name, server) for name, server in self._servers.items() if server.enabled]
         results = await asyncio.gather(
-            *(_connect_and_cache(name, cfg) for name, cfg in targets),
+            *(self._connect_and_cache(name, server) for name, server in targets),
             return_exceptions=True,
         )
-        for (name, _cfg), r in zip(targets, results):
-            if isinstance(r, Exception):
-                logger.warning("MCP '%s': connection failed — %s", name, r)
+        for (name, _), result in zip(targets, results):
+            if isinstance(result, asyncio.CancelledError):
+                raise result
+            if isinstance(result, Exception):
+                self.complete = False
+                logger.warning("MCP '%s': connection or discovery failed (%s)", name, type(result).__name__)
 
         logger.info(
-            "MCP connected: %d/%d servers, %d tools total",
-            len(self._sessions), len(servers_cfg), len(self._cached_tools),
+            "MCP connected: %d/%d enabled servers, %d allowed tools",
+            len(self._sessions), len(targets), len(self._cached_tools),
         )
+        if self._sessions:
+            self._start_keepalive()
 
-        # 启动后台保活：每 30s ping 所有 session，防止服务端空闲断开
-        self._start_keepalive()
+    async def _connect_and_cache(self, name: str, server: McpServer) -> None:
+        cfg, missing = expand_server_environment(server)
+        if missing:
+            self.complete = False
+            logger.warning("MCP '%s': missing environment variables: %s", name, ", ".join(sorted(missing)))
+            return
+
+        session = await self._connect_one(name, cfg)
+        try:
+            discovered = {tool.name: tool for tool in await session.list_tools()}
+            if not session.is_connected:
+                raise ConnectionError("MCP session lost during discovery")
+            tools = []
+            for tool_id, spec in self._tools.tools.items():
+                if spec.server != name or not spec.enabled:
+                    continue
+                cached = discovered.get(spec.remote_name)
+                if cached is None:
+                    self.complete = False
+                    logger.warning("MCP '%s': configured tool %s (%s) missing from tools/list",
+                                   name, tool_id, spec.remote_name)
+                    continue
+                tools.append(_build_langchain_tool(tool_id, spec, cached, session, server))
+        except BaseException:
+            await self._disconnect_session(name, session)
+            raise
+
+        self._sessions[name] = session
+        self._cached_tools.update((tool.name, tool) for tool in tools)
 
     async def _connect_one(self, name: str, cfg: dict):
-        transport = cfg.get("transport")
-
-        # ── stdio 子进程传输 ──────────────────────────────────
-        if transport == "stdio":
-            command = cfg.get("command", "")
-            if not command:
-                raise ValueError(f"MCP '{name}': missing 'command' for stdio transport")
-            # 若未指定 cwd，默认使用项目根目录（config/mcp/servers.yaml 的上三级），
-            # 避免因 Python 进程的 CWD 不同导致 args 中的相对路径解析错误
-            cwd = cfg.get("cwd")
-            if not cwd:
-                cwd = str(Path(self._config_path).parent.parent.parent.resolve())
-            session = MCPSessionStdio(
-                name=name,
-                command=command,
-                args=cfg.get("args", []),
-                env=cfg.get("env"),
-                cwd=cwd,
-                timeout=cfg.get("request_timeout", 60.0),
-            )
+        session = build_mcp_session(name, cfg, self._project_root)
+        try:
             await session.connect()
-            return session
-
-        # ── HTTP / SSE 传输 ───────────────────────────────────
-        url = cfg.get("url", "")
-        if not url:
-            raise ValueError(f"MCP '{name}': missing 'url'")
-
-        # 自动检测传输类型：显式 transport 字段 或 URL 以 /sse 结尾
-        is_sse = (
-            transport == "sse"
-            or url.rstrip("/").endswith("/sse")
-        )
-
-        if is_sse:
-            session = MCPSessionSSE(
-                name=name,
-                url=url,
-                headers=cfg.get("headers", {}),
-                timeout=cfg.get("request_timeout", 60.0),
-                session_ttl=cfg.get("session_ttl", 1500),
-            )
-        else:
-            session = MCPSession(
-                name=name,
-                url=url,
-                headers=cfg.get("headers", {}),
-                timeout=cfg.get("request_timeout", 60.0),
-                session_ttl=cfg.get("session_ttl", 1500),
-            )
-        await session.connect()
+        except BaseException:
+            await self._disconnect_session(name, session)
+            raise
         return session
+
+    async def _disconnect_session(self, name: str, session) -> None:
+        try:
+            await session.disconnect()
+        except Exception as exc:
+            logger.warning("MCP '%s': disconnect failed (%s)", name, type(exc).__name__)
 
     async def disconnect(self) -> None:
         """断开所有 MCP server 连接。"""
         self._stop_keepalive()
-        for name in list(self._sessions):
-            try:
-                await self._sessions[name].disconnect()
-                logger.info("MCP '%s': disconnected", name)
-            except Exception as e:
-                logger.warning("MCP '%s': disconnect error — %s", name, e)
+        for name, session in self._sessions.items():
+            await self._disconnect_session(name, session)
         self._sessions.clear()
         self._cached_tools.clear()
 
@@ -1529,15 +1445,19 @@ class MCPToolManager:
                 except Exception:
                     logger.debug("MCP '%s': keepalive ping error", name, exc_info=True)
 
+    def is_tool_available(self, tool_id: str) -> bool:
+        spec = self._tools.tools.get(tool_id)
+        session = self._sessions.get(spec.server) if spec is not None else None
+        return tool_id in self._cached_tools and session is not None and session.is_connected
+
     def get_cached_tools(self) -> List[StructuredTool]:
-        return list(self._cached_tools)
+        return [tool for name, tool in self._cached_tools.items() if self.is_tool_available(name)]
 
     @property
     def server_count(self) -> int:
         return len(self._sessions)
 
     async def __aenter__(self):
-        await self.load_config()
         await self.connect()
         return self
 

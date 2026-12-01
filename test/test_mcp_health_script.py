@@ -13,8 +13,10 @@ SPEC.loader.exec_module(health)
 
 
 def test_tool_security_annotations_are_conservative():
-    read_only = health.annotate_tool("search", {"side_effect_class": "read_only"})
-    unconfigured = health.annotate_tool("surprise", None)
+    read_only = health.annotate_tool("search", "mcp__search", health.McpTool(
+        enabled=True, server="demo", remote_name="search", side_effect_class="read_only",
+    ))
+    unconfigured = health.annotate_tool("surprise")
 
     assert read_only.risk == "low"
     assert read_only.side_effect_class == "read_only"
@@ -31,18 +33,29 @@ def test_remote_cleartext_endpoint_is_flagged():
 
 
 def test_load_config_tracks_missing_environment_variables(tmp_path, monkeypatch):
+    from support.tool_config import default_config, write_config
+
     monkeypatch.delenv("MCP_HEALTH_TEST_TOKEN", raising=False)
-    config = tmp_path / "servers.yaml"
-    config.write_text(
-        "servers:\n"
-        "  demo:\n"
-        "    url: https://example.test/mcp\n"
-        "    headers:\n"
-        "      Authorization: Bearer ${MCP_HEALTH_TEST_TOKEN}\n",
-        encoding="utf-8",
-    )
+    config = default_config()
+    config["servers"]["servers"]["demo"] = {
+        "enabled": True, "url": "https://example.test/mcp",
+        "headers": {"Authorization": "Bearer ${MCP_HEALTH_TEST_TOKEN}"},
+    }
+    policy = health.load_tool_policy(write_config(tmp_path / "config", config))
 
-    loaded, missing = health.load_config(config)
+    loaded, missing = health.expand_server_environment(policy.servers["demo"])
 
-    assert loaded["servers"]["demo"]["headers"]["Authorization"] == "Bearer "
-    assert missing == {"demo": {"MCP_HEALTH_TEST_TOKEN"}}
+    assert loaded["headers"]["Authorization"] == "Bearer "
+    assert missing == {"MCP_HEALTH_TEST_TOKEN"}
+
+
+async def test_probe_honors_global_switch_without_connecting(monkeypatch):
+    policy = health.load_tool_policy(health.PROJECT_ROOT / "config")
+
+    def fail(*args):
+        raise AssertionError("disabled MCP must not open a connection")
+
+    monkeypatch.setattr(health, "build_mcp_session", fail)
+    report = await health.probe_server("tavily-mcp", policy, 1.0)
+    assert not report.enabled
+    assert report.error == "MCP disabled globally"

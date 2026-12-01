@@ -4,10 +4,13 @@ from contextlib import AsyncExitStack
 
 import pytest
 from langchain_core.tools import StructuredTool
+from support.tool_config import declare_mcp, declare_skill, default_config, install_policy
 
+from sandbox.tools.adapters.mcp import CachedTool, MCPToolManager
 from sandbox.tools.local import LOCAL_TOOL_FACTORIES
 from sandbox.tools.registry import ToolRegistry
 from sandbox.tools.routing.models import ToolRoutingSpec
+from sandbox.tools.types import ToolResult
 
 
 @pytest.fixture
@@ -121,13 +124,13 @@ def test_current_skill_builder_rejects_non_instruction_without_executing(skill_t
 @pytest.mark.parametrize('pipeline', [
     {'steps': [{'id': 'write', 'tool': 'Bash'}]}, {'steps': []}, None,
 ])
-async def test_worker_loads_only_instruction_skills(resource_stack, tmp_path, pipeline, caplog):
+async def test_worker_loads_only_instruction_skills(resource_stack, tmp_path, pipeline, caplog, monkeypatch):
     from bootstrap.worker_dependencies import setup_tools
     from orchestration.config import AppConfig
     from sandbox.tools.skills.engine import build_skill_tool_from_definition
 
-    (tmp_path / 'pipeline.yaml').write_text('name: unsafe\npipeline:\n  steps: []\n')
-    (tmp_path / 'instruction.yaml').write_text(
+    (tmp_path / 'pipeline.yaml').write_text('name: pipeline\npipeline:\n  steps: []\n')
+    (tmp_path / 'yaml_advice.yaml').write_text(
         'name: yaml_advice\ntype: instruction\ndescription: advice\nbody: YAML guidance\n')
     folder = tmp_path / 'markdown-advice'
     folder.mkdir()
@@ -141,25 +144,34 @@ async def test_worker_loads_only_instruction_skills(resource_stack, tmp_path, pi
     }) + '---\nunsafe guidance\n')
     config = AppConfig()
     config.models.tool_rag.enabled = False
-    config.models.mcp.auto_connect = False
-    config.models.skills.enabled = True
-    config.models.skills.config_path = str(tmp_path)
+    configured = default_config()
+    configured["skills"].update(enabled=True, root=".")
+    declare_skill(configured, "skill__yaml_advice", "yaml_advice.yaml")
+    declare_skill(configured, "skill__markdown_advice", "markdown-advice/SKILL.md")
+    declare_skill(configured, "skill__pipeline", "pipeline.yaml")
+    declare_skill(configured, "skill__markdown_pipeline", "markdown-pipeline/SKILL.md")
+    declare_skill(configured, "skill__missing_disabled", "missing_disabled.yaml", enabled=False)
+    install_policy(tmp_path, monkeypatch, configured)
     _, definitions, _ = await setup_tools(config, resource_stack=resource_stack)
-    assert {d['name'] for d in definitions} == {'yaml_advice', 'markdown-advice'}
-    assert 'Skills loading failed' not in caplog.text
+    assert {d['tool_id'] for d in definitions} == {'skill__yaml_advice', 'skill__markdown_advice'}
+    assert 'Skipping non-instruction skill' in caplog.text
     for definition in definitions:
         result = await build_skill_tool_from_definition(definition, ToolRegistry()).ainvoke({})
         assert result.success
         assert 'guidance' in result.output
 
 
-async def test_manager_registers_instruction_and_never_dispatches_pipeline(tmp_path):
+async def test_manager_registers_instruction_and_never_dispatches_pipeline(tmp_path, monkeypatch):
     from sandbox.sandbox_manager import SandboxManager
 
+    configured = default_config()
+    configured["skills"]["enabled"] = True
+    declare_skill(configured, "skill__advice", "advice.yaml")
+    install_policy(tmp_path, monkeypatch, configured)
     manager = SandboxManager(nsjail_enabled=False, native_tools_enabled=False, skill_definitions=[
         {'name': 'unsafe', 'type': 'pipeline', 'pipeline': {'steps': []}},
         {'name': 'legacy_pipeline', 'pipeline': {'steps': []}},
-        {'name': 'advice', 'type': 'instruction', 'description': 'advice', 'body': 'safe guidance'},
+        {'name': 'advice', 'tool_id': 'skill__advice', 'type': 'instruction', 'description': 'advice', 'body': 'safe guidance'},
     ])
     try:
         sandbox_id = manager.create_execution_sandbox('skills', str(tmp_path))
@@ -169,7 +181,7 @@ async def test_manager_registers_instruction_and_never_dispatches_pipeline(tmp_p
         assert registry.get('legacy_pipeline') is None
         denied = await registry.execute('unsafe', {})
         assert not denied.success
-        result = await registry.execute('advice', {})
+        result = await registry.execute('skill__advice', {})
         assert result.success and result.output == 'safe guidance'
     finally:
         manager.close()
@@ -243,22 +255,37 @@ async def test_execution_lifecycle_never_reconciles_global_index(tmp_path):
         manager.close()
 
 
-async def test_source_load_failure_marks_catalog_incomplete(resource_stack, tmp_path):
-    from bootstrap.worker_dependencies import build_tool_catalog, setup_tools
+@pytest.mark.parametrize('case', ['invalid', 'missing', 'wrong_name'])
+async def test_enabled_skill_file_errors_are_configuration_errors(resource_stack, tmp_path, monkeypatch, case):
+    from application.tool_policy import ToolPolicyError
+    from bootstrap.worker_dependencies import setup_tools
     from orchestration.config import AppConfig
 
-    (tmp_path / 'bad.yaml').write_text('[')
+    if case == 'invalid':
+        (tmp_path / 'advice.yaml').write_text('[')
+    if case == 'wrong_name':
+        (tmp_path / 'advice.yaml').write_text('name: different\ntype: instruction\n')
+    configured = default_config()
+    configured["skills"].update(enabled=True, root=".")
+    declare_skill(configured, "skill__advice", "advice.yaml")
+    install_policy(tmp_path, monkeypatch, configured)
     config = AppConfig()
     config.models.tool_rag.enabled = False
-    config.models.mcp.auto_connect = False
-    config.models.skills.enabled = True
-    config.models.skills.config_path = str(tmp_path)
-    failures = set()
-    manager, definitions, _ = await setup_tools(config, resource_stack=resource_stack, incomplete_sources=failures)
-    catalog = build_tool_catalog(work_commands=object(), mcp_manager=manager,
-                                 skill_definitions=definitions, incomplete_sources=failures)
-    assert not catalog.complete
-    assert any(d['name'] == 'fs_read' for d in catalog.snapshot())
+    with pytest.raises(ToolPolicyError, match="skills.yaml: skill__advice"):
+        await setup_tools(config, resource_stack=resource_stack)
+
+
+async def test_global_skill_switch_skips_even_enabled_files(resource_stack, tmp_path, monkeypatch):
+    from bootstrap.worker_dependencies import setup_tools
+    from orchestration.config import AppConfig
+
+    configured = default_config()
+    declare_skill(configured, "skill__advice", "advice.yaml")
+    install_policy(tmp_path, monkeypatch, configured)
+    config = AppConfig()
+    config.models.tool_rag.enabled = False
+    _, definitions, _ = await setup_tools(config, resource_stack=resource_stack)
+    assert definitions == []
 
 
 async def test_enabled_rag_initialization_failure_is_not_silent_disable(resource_stack, monkeypatch):
@@ -275,98 +302,213 @@ async def test_enabled_rag_initialization_failure_is_not_silent_disable(resource
         await setup_tools(config, resource_stack=resource_stack)
 
 
-def test_catalog_uses_connected_mcp_cache_and_instruction_declarations():
-    from bootstrap.worker_dependencies import build_tool_catalog
-    from sandbox.tools.skills.engine import build_skill_tool_from_definition
+class FakeMcpSession:
+    def __init__(self, name, tools=(), *, list_failure=False):
+        self.name = name
+        self.tools = tools
+        self.list_failure = list_failure
+        self.is_connected = True
+        self.calls = []
 
-    mcp_tool = StructuredTool.from_function(lambda: 'not invoked', name='cached_lookup',
-        description='Connected lookup', metadata={'server': 'existing', 'side_effect_class': 'read_only'})
-    class Connected:
-        def get_cached_tools(self):
-            return [mcp_tool]
-        def connect(self):
-            raise AssertionError('catalog must not connect')
-    instruction = {'type': 'instruction', 'name': 'guidance', 'description': 'Advice', 'body': 'Read first'}
-    definitions = {item['name']: item for item in build_tool_catalog(work_commands=object(),
-        mcp_manager=Connected(), skill_definitions=[instruction, {'type': 'pipeline'}]).snapshot()}
-    assert definitions['cached_lookup']['parameters'] == mcp_tool.args_schema.model_json_schema()
-    assert definitions['cached_lookup']['metadata'] == mcp_tool.metadata
-    assert definitions['cached_lookup']['routing']['capability'] == 'mcp.existing.cached_lookup'
-    actual = build_skill_tool_from_definition(instruction, None)
-    assert definitions['guidance']['description'] == actual.description
-    assert definitions['guidance']['parameters'] == actual.args_schema.model_json_schema()
+    async def list_tools(self):
+        if self.list_failure:
+            raise OSError("list unavailable")
+        schema = {"properties": {"request_id": {"type": "string"}}} if self.name == "second" else {}
+        return [CachedTool(name, "Connected lookup", schema, self.name) for name in self.tools]
+
+    async def call_tool(self, name, args):
+        self.calls.append((name, args))
+        return ToolResult(success=True, output='{"content": "remote result"}')
+
+    async def disconnect(self):
+        self.is_connected = False
 
 
-@pytest.mark.parametrize('partial', [False, True])
-async def test_swallowed_mcp_server_failure_cannot_make_catalog_complete(resource_stack, tmp_path, monkeypatch, partial):
-    from bootstrap.worker_dependencies import setup_tools
+async def test_mcp_allowlist_namespaces_execution_and_checks_live_connection(resource_stack, tmp_path, monkeypatch):
+    from bootstrap.worker_dependencies import build_tool_catalog, setup_tools
     from orchestration.config import AppConfig
-    from sandbox.tools.adapters.mcp import MCPToolManager
+    from sandbox.sandbox_manager import SandboxManager
 
-    path = tmp_path / 'servers.yaml'
-    path.write_text('servers:\n  unavailable: {}\n  connected: {}\n  disabled:\n    disabled: true\n  omitted: null\n')
-    config = AppConfig()
-    config.models.tool_rag.enabled = False
-    config.models.skills.enabled = False
-    config.models.mcp.auto_connect = True
-    config.models.mcp.config_path = str(path)
-    class Session:
-        async def list_tools(self):
-            return []
-        async def disconnect(self):
-            pass
+    configured = default_config()
+    configured["mcp"]["enabled"] = True
+    configured["servers"]["servers"].update({
+        "first": {"enabled": True, "url": "https://example.invalid", "required": True,
+                  "result_transform": "extract_content"},
+        "second": {"enabled": True, "url": "https://example.invalid"},
+        "off": {"enabled": False, "url": "https://example.invalid"},
+    })
+    declare_mcp(configured, "mcp__first__lookup", server="first", side_effect_class="read_only",
+                hint="Lookup in progress", enrich=" Usage hint.")
+    declare_mcp(configured, "mcp__second__lookup", server="second", side_effect_class="idempotent_write",
+                idempotency_key_argument="request_id")
+    declare_mcp(configured, "mcp__first__off", server="first", remote="remote_off", enabled=False)
+    declare_mcp(configured, "mcp__off__lookup", server="off", side_effect_class="read_only")
+    # Native and MCP membership can be authorized together via one Rules group.
+    groups = configured["rules"]["groups"]
+    groups["mcp"]["tools"].remove("mcp__first__lookup")
+    groups["code_read"]["tools"].append("mcp__first__lookup")
+    configured["rules"]["roles"]["main"]["groups"].remove("mcp")
+    policy = install_policy(tmp_path, monkeypatch, configured)
+    assert policy.allows("main", "fs_read") and policy.allows("main", "mcp__first__lookup")
+    assert not policy.allows("main", "mcp__second__lookup")
+
+    sessions = {name: FakeMcpSession(name, ["lookup", "remote_off", "surprise"]) for name in ("first", "second")}
+    connected = []
+
     async def connect(self, name, cfg):
-        if partial and name == 'connected':
-            return Session()
-        raise OSError('unavailable')
-    monkeypatch.setattr(MCPToolManager, '_connect_one', connect)
-    failures = set()
-    manager, _, _ = await setup_tools(config, resource_stack=resource_stack, incomplete_sources=failures)
+        connected.append(name)
+        return sessions[name]
+
+    monkeypatch.setattr(MCPToolManager, "_connect_one", connect)
+    config = AppConfig()
+    config.models.tool_rag.enabled = False
+    mcp, _, _ = await setup_tools(config, resource_stack=resource_stack)
+    assert set(connected) == {"first", "second"} and mcp.complete
+    definitions = {tool["name"]: tool for tool in build_tool_catalog(work_commands=object(), mcp_manager=mcp).snapshot()}
+    first, second = definitions["mcp__first__lookup"], definitions["mcp__second__lookup"]
+    assert first["routing"]["capability"] == "mcp.first.mcp__first__lookup"
+    assert first["description"].endswith(" Usage hint.")
+    assert first["metadata"]["hint"] == "Lookup in progress"
+    assert second["metadata"]["idempotency_key_argument"] == "request_id"
+
+    manager = SandboxManager(nsjail_enabled=False, native_tools_enabled=False, mcp_manager=mcp)
     try:
-        assert 'mcp' in failures
+        worker_id = manager.create_execution_sandbox("worker", str(tmp_path))
+        main_id = manager.create_execution_sandbox("main", str(tmp_path), session_context={"source_kind": "chat"})
+        worker, main = manager.get_sandbox(worker_id), manager.get_sandbox(main_id)
+        assert set((await main.select_tools("lookup")).audit["tools"]) == {"mcp__first__lookup"}
+        selected = (await worker.select_tools("lookup")).audit
+        assert selected["always_candidates"] == ["mcp__first__lookup"]
+        assert set(selected["tools"]) == {"mcp__first__lookup", "mcp__second__lookup"}
+        one, _ = await worker.execute("mcp__first__lookup", {})
+        two, _ = await worker.execute("mcp__second__lookup", {"request_id": "operation"})
+        assert one.output == "remote result" and two.output == '{"content": "remote result"}'
+        assert sessions["first"].calls == [("lookup", {})]
+        assert sessions["second"].calls == [("lookup", {"request_id": "operation"})]
+        assert not (await main.execute("mcp__second__lookup", {}))[0].success
+        for denied in ("mcp__off__lookup", "mcp__first__off", "lookup", "surprise", "remote_off"):
+            assert denied not in definitions
+            assert not (await worker.execute(denied, {}))[0].success
+        await sessions["first"].disconnect()
+        assert (await main.select_tools("lookup")).tool_schemas == ()
+        assert not (await worker.execute("mcp__first__lookup", {}))[0].success
     finally:
-        if manager is not None:
-            await manager.disconnect()
+        manager.close()
 
 
-@pytest.mark.parametrize('source', ['mcp', 'skills'])
-async def test_missing_enabled_source_is_incomplete_not_an_empty_directory(resource_stack, tmp_path, source):
+@pytest.mark.parametrize("global_enabled,server_enabled,expected", [
+    (False, True, ()), (True, False, ()), (True, True, ("example",)),
+])
+async def test_mcp_global_and_server_switches(resource_stack, tmp_path, monkeypatch, global_enabled, server_enabled, expected):
     from bootstrap.worker_dependencies import setup_tools
     from orchestration.config import AppConfig
 
+    configured = default_config()
+    configured["mcp"]["enabled"] = global_enabled
+    configured["servers"]["servers"]["example"] = {"enabled": server_enabled, "url": "https://example.invalid"}
+    connected = []
+
+    async def connect(self, name, cfg):
+        connected.append(name)
+        return FakeMcpSession(name)
+
+    install_policy(tmp_path, monkeypatch, configured)
+    monkeypatch.setattr(MCPToolManager, "_connect_one", connect)
     config = AppConfig()
     config.models.tool_rag.enabled = False
-    config.models.skills.enabled = source == 'skills'
-    config.models.skills.config_path = str(tmp_path / 'missing-skills')
-    config.models.mcp.auto_connect = source == 'mcp'
-    config.models.mcp.config_path = str(tmp_path / 'missing-mcp.yaml')
     failures = set()
-    manager, _, _ = await setup_tools(config, resource_stack=resource_stack, incomplete_sources=failures)
-    try:
-        assert source in failures
-    finally:
-        if manager is not None:
-            await manager.disconnect()
+    await setup_tools(config, resource_stack=resource_stack, incomplete_sources=failures)
+    assert tuple(connected) == expected
+    assert not failures
 
 
-async def test_explicitly_disabled_mcp_servers_are_a_complete_source(resource_stack, tmp_path):
+@pytest.mark.parametrize("connection,expected", [
+    ({"url": "https://example.invalid/mcp"}, "MCPSession"),
+    ({"url": "https://example.invalid/sse"}, "MCPSessionSSE"),
+    ({"transport": "sse", "url": "https://example.invalid/stream"}, "MCPSessionSSE"),
+    ({"transport": "stdio", "command": "node", "args": ["server.js"]}, "MCPSessionStdio"),
+])
+def test_mcp_session_configuration_preserves_transports(tmp_path, connection, expected):
+    from application.tool_policy import McpServer
+    from sandbox.tools.adapters.mcp import build_mcp_session, expand_server_environment
+
+    config = McpServer(enabled=True, **connection)
+    expanded, missing = expand_server_environment(config)
+    session = build_mcp_session("example", expanded, tmp_path)
+    assert type(session).__name__ == expected
+    assert session._timeout == 60.0
+    if config.transport == "stdio":
+        assert session._args == ["server.js"]
+        assert session._cwd == str(tmp_path)
+    else:
+        assert session._session_ttl == 1500.0
+    assert not session.is_connected and not missing
+
+
+async def test_mcp_source_failure_and_missing_remote_are_incomplete(resource_stack, tmp_path, monkeypatch, caplog):
     from bootstrap.worker_dependencies import setup_tools
     from orchestration.config import AppConfig
 
-    path = tmp_path / 'servers.yaml'
-    path.write_text('servers:\n  disabled:\n    disabled: true\n  omitted: null\n')
+    configured = default_config()
+    configured["mcp"]["enabled"] = True
+    for name in ("unreachable", "failed_list", "connected"):
+        configured["servers"]["servers"][name] = {"enabled": True, "url": "https://example.invalid"}
+    declare_mcp(configured, "mcp__connected__present", server="connected", remote="present")
+    declare_mcp(configured, "mcp__connected__missing", server="connected", remote="missing")
+    failed_list = FakeMcpSession("failed_list", list_failure=True)
+
+    async def connect(self, name, cfg):
+        if name == "unreachable":
+            raise OSError("unreachable")
+        if name == "failed_list":
+            return failed_list
+        return FakeMcpSession(name, ["present"])
+
+    install_policy(tmp_path, monkeypatch, configured)
+    monkeypatch.setattr(MCPToolManager, "_connect_one", connect)
     config = AppConfig()
     config.models.tool_rag.enabled = False
-    config.models.skills.enabled = False
-    config.models.mcp.auto_connect = True
-    config.models.mcp.config_path = str(path)
     failures = set()
-    manager, _, _ = await setup_tools(config, resource_stack=resource_stack, incomplete_sources=failures)
+    mcp, _, _ = await setup_tools(config, resource_stack=resource_stack, incomplete_sources=failures)
+    assert failures == {"mcp"} and not failed_list.is_connected
+    assert [tool.name for tool in mcp.get_cached_tools()] == ["mcp__connected__present"]
+    assert mcp.get_cached_tools()[0].metadata["side_effect_class"] == "unknown"
+    assert "mcp__connected__missing (missing) missing from tools/list" in caplog.text
+    assert "connection or discovery failed (OSError)" in caplog.text
+
+
+async def test_catalog_projects_configured_skill_and_registered_manifest(resource_stack, tmp_path, monkeypatch):
+    from bootstrap.worker_dependencies import build_tool_catalog, setup_tools
+    from orchestration.config import AppConfig
+    from sandbox.sandbox_manager import SandboxManager
+
+    (tmp_path / "guidance.yaml").write_text("name: guidance\ntype: instruction\ndescription: Advice\nbody: Read first")
+    configured = default_config()
+    configured["skills"].update(enabled=True, root=".")
+    declare_skill(configured, "skill__guidance", "guidance.yaml")
+    configured["rules"]["roles"]["main"]["groups"].remove("skills")
+    install_policy(tmp_path, monkeypatch, configured)
+    config = AppConfig()
+    config.models.tool_rag.enabled = False
+    _, skills, _ = await setup_tools(config, resource_stack=resource_stack)
+    definitions = {item["name"]: item for item in build_tool_catalog(
+        work_commands=object(), skill_definitions=skills,
+    ).snapshot()}
+    assert definitions["skill__guidance"]["description"] == "Advice"
+    manager = SandboxManager(nsjail_enabled=False, native_tools_enabled=False, skill_definitions=skills)
     try:
-        assert not failures
+        for role, ctx, allowed in (
+            ("main", {"source_kind": "chat"}, False),
+            ("no_parent", {"execution_role": "subagent"}, False),
+            ("child", {"execution_role": "subagent", "parent_tool_names": ["skill__guidance"]}, True),
+        ):
+            sandbox = manager.get_sandbox(manager.create_execution_sandbox(role, str(tmp_path), session_context=ctx))
+            manifest = (await sandbox.select_tools("guidance")).tool_schemas
+            assert bool(manifest) is allowed
+            assert (await sandbox.execute("skill__guidance", {}))[0].success is allowed
+            assert not (await sandbox.execute("guidance", {}))[0].success
     finally:
-        if manager is not None:
-            await manager.disconnect()
+        manager.close()
 
 
 @pytest.mark.parametrize('finish', ['same_key', 'destroy', 'cleanup', 'close'])
@@ -461,7 +603,8 @@ def test_sandbox_creation_failure_cleans_local_state_and_allows_retry(tmp_path, 
 
     import sandbox.sandbox_manager as module
 
-    shared = SimpleNamespace(get_cached_tools=lambda: [], close=lambda: pytest.fail('shared close'))
+    shared = SimpleNamespace(get_cached_tools=lambda: [], is_tool_available=lambda _: False,
+                             close=lambda: pytest.fail('shared close'))
     manager = module.SandboxManager(nsjail_enabled=False, mcp_manager=shared, retriever=shared)
     created = []
     real_sandbox = module.Sandbox

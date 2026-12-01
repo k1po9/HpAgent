@@ -45,8 +45,8 @@ def test_unknown_application_fields_fail_with_path_not_value(text, field, tmp_pa
     ('providers: {demo: {api_fomat: secret-value}}', 'models.providers.demo.api_fomat'),
     ('models: {chatt: [{model: secret-value}]}', 'models.models.chatt'),
     ('tool_rag: {top_kk: secret-value}', 'models.tool_rag.top_kk'),
-    ('mcp: {autoconnect: secret-value}', 'models.mcp.autoconnect'),
-    ('skills: {enable: secret-value}', 'models.skills.enable'),
+    ('mcp: {autoconnect: secret-value}', 'models.mcp'),
+    ('skills: {enable: secret-value}', 'models.skills'),
     ('rerank: {timout: secret-value}', 'models.rerank.timout'),
 ])
 def test_unknown_model_settings_fail_with_path_not_value(text, field, tmp_path):

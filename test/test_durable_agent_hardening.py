@@ -35,7 +35,6 @@ from agent_workflows.ids import root_execution_id
 from agent_workflows.lifecycle_contracts import SegmentInput
 from conversation_domain.execution_bindings import ChatExecutionBindings
 from run_domain.execution import LeaseConflict, StaleFencingToken, TranscriptVersionConflict
-from sandbox.tools.adapters.mcp import CachedTool, MCPToolManager, _build_langchain_tool
 from web_domain.failures import is_failure_retryable
 
 
@@ -673,53 +672,6 @@ async def test_declared_provider_idempotency_argument_receives_operation_id():
     )
     assert captured["arguments"]["request_id"] == "operation-123"
     assert result.metadata["idempotency_key"] == "operation-123"
-
-
-@pytest.mark.asyncio
-async def test_mcp_durable_metadata_is_explicit_and_undeclared_tools_fail_closed(tmp_path):
-    config = tmp_path / "servers.yaml"
-    config.write_text(
-        """
-servers:
-  provider:
-    url: https://example.invalid/mcp
-    tools:
-      create_record:
-        side_effect_class: idempotent_write
-        idempotency_key_argument: request_id
-""",
-        encoding="utf-8",
-    )
-    await MCPToolManager(str(config)).load_config()
-
-    declared = _build_langchain_tool(
-        CachedTool("create_record", "create", {}, "provider"),
-        object(),
-    )
-    undeclared = _build_langchain_tool(
-        CachedTool("delete_record", "delete", {}, "provider"),
-        object(),
-    )
-    assert declared.metadata["side_effect_class"] == "idempotent_write"
-    assert declared.metadata["idempotency_key_argument"] == "request_id"
-    assert undeclared.metadata["side_effect_class"] == "unknown"
-
-
-@pytest.mark.asyncio
-async def test_mcp_rejects_invalid_durable_metadata(tmp_path):
-    config = tmp_path / "servers.yaml"
-    config.write_text(
-        """
-servers:
-  provider:
-    tools:
-      create_record:
-        side_effect_class: guessed_write
-""",
-        encoding="utf-8",
-    )
-    with pytest.raises(ValueError, match="invalid side_effect_class"):
-        await MCPToolManager(str(config)).load_config()
 
 
 @pytest.mark.asyncio

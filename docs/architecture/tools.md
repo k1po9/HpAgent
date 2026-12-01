@@ -6,27 +6,30 @@
 
 ~~~mermaid
 flowchart TD
-    Sources["工具工厂 / MCP 缓存 / Instruction Skill"] --> Catalog["Worker ToolDefinitionCatalog"]
-    Builtin["内置工具开关"] --> Catalog
-    Builtin --> Registry
+    Config["Native / MCP / Skill / Rules YAML + Server 连接"] --> Load["统一加载与校验"]
+    Load --> Sources["启用的工厂 / MCP 白名单与发现 / 已加载的 Instruction Skill"]
+    Load --> Policy["ToolPolicy 角色与 exposure"]
+    Sources --> Catalog["Worker ToolDefinitionCatalog"]
     Catalog --> Index["可选向量索引"]
-    Sources --> Registry["Execution ToolRegistry"]
-    Role["角色与 Surface 规则"] --> Registry
+    Sources --> Bind["SandboxManager 绑定 Execution"]
+    Policy --> Bind
+    Bind --> Registry["Execution ToolRegistry"]
     Resources["当前资源与分支范围"] --> Router["ToolRouter"]
     Registry --> Router
     Index -. "只对合法名字排序" .-> Router
-    Router --> Policy["CandidatePolicy 与 schema 投影"]
-    Policy --> Manifest["ActionRuntime / 本轮模型清单"]
-    Builtin --> Root["根执行入口的发现与授权"]
+    Router --> Manifest["CandidatePolicy / ActionRuntime / 本轮模型清单"]
+    Policy --> Root["根执行工具的发现与授权"]
     Root --> Manifest
     Manifest --> Activity["Tool Workflow / Activity"]
     Activity --> Registry
-    Builtin --> Activity
+    Policy --> Activity
 ~~~
 
 ## 声明、选择与执行授权
 
-[agent_tools.yaml](../../config/agent_tools.yaml) 以工具为单位配置 `enabled` 和唯一归属组，再由角色列出允许的组。关闭的内置工具从 Worker 声明目录、各 Execution 的执行注册表及模型清单中排除。根执行的联网、专业能力、结果处理、委派与 Main 回答动作在各自发现或执行入口读取同一策略。MCP 和 Instruction Skill 保留动态组管理，同名动态工具不能占用内置工具名。服务、渠道、文件范围、分支授权和预算仍各自校验。
+[统一加载入口](../../src/application/tool_policy.py)把三类来源的开关和 [Rules](../../config/tools/rules.yaml) 的分组、角色与 exposure 编入 ToolPolicy。Worker 声明目录只接收已启用且可加载的工具。不同角色由各 Execution 的 SandboxManager 按 ID 授权和注册。根执行的联网、专业能力、成果处理、委派与 Main 回答动作在各自入口读取同一策略。关闭工具会从目录、执行注册、检索候选和模型清单中排除。文件模式仍限制 MCP 与 Skill 的注册，工具执行继续检查服务、渠道、文件范围、分支授权和预算。
+
+[MCP Adapter](../../src/sandbox/tools/adapters/mcp.py) 连接全局与 Server 均开启的来源，将 `tools/list` 与配置的 `server`／`remote_name` 逐项匹配。进入目录与执行注册表的是稳定的内部 ID，远端调用使用真实名称。同名远端工具可以由不同 Server 提供，分别使用自己的描述增强、副作用分类和返回变换。连接失败或启用项缺失会标记来源不完整。已断开的连接在执行注册表的查询和调用入口都不可用。
 
 只读子 agent 的 `grant=parent_read_only_subset` 是执行约束：父侧从当轮已登记且本角色允许的只读工具中选择 `branches[].tool_names`，服务器检查父侧清单并固定到子 Execution 的 `resource_scope`；子注册表在检索前再取父侧名单、子角色工具组和可信只读元数据的交集。工具执行仍检查分支范围与当前资源权限。共享 `web_search/web_fetch` 当前只支持根执行，不在可委派清单中；Research/HTML/规划/评估模型没有自主工具列表，不能通过修改配置赋予工具循环。
 
@@ -36,7 +39,7 @@ Actions 通过统一调用契约暴露本地工具和已配置的 MCP Server。T
 
 Sandbox 按 `execution_id:lease_token` 绑定实例；不同 attempt 不共享 Registry 或 hints。Manager 的创建、销毁、空闲清理与关闭仍为无 await 的同步操作，由同一 `threading.RLock` 保护关闭检查、存在性检查、完整本地构造与登记。创建失败销毁本次实例并移除残留映射，不关闭 Worker 共享依赖；关闭后拒绝迟到创建。锁不跨工具执行、lease yield 或 await，不承担 Task 间的异步互斥。
 
-Worker 在接活前从现有工厂、已连接 MCP 缓存与 Instruction Skill 投影 `ToolDefinitionCatalog`，只保存声明，不持有执行闭包或运行身份。内置声明取已启用工具的并集，实际授权仍由各 Execution 的 Registry、角色和当前资源范围决定；Sandbox 创建、销毁不再同步全局索引。来源加载失败标记目录不完整，同步保留旧声明，显式关闭的名称仍从当前索引移除；首次启动没有可用索引且目录不完整时拒绝启动。
+Worker 在接活前从现有工厂、已连接 MCP 缓存与 Instruction Skill 投影 `ToolDefinitionCatalog`，只保存声明，不持有执行闭包或运行身份。内置声明取已启用工具的并集，实际授权仍由各 Execution 的 Registry、角色和当前资源范围决定；Sandbox 创建、销毁不再同步全局索引。MCP 来源不完整时，索引只保留仍配置启用且来源匹配的旧声明。关闭或移出配置的工具 ID 从新活动索引移除。即使保留了可复用的向量，检索也只接收当前 Execution Registry 内已授权且可用的工具名。首次启动没有可用索引且目录不完整时拒绝启动。
 
 工具索引按包含 routing 的定义 hash 复用不变向量；Embedding 故障、数量/维度错误、非有限值和全零向量均拒绝。更新写入临时 Chroma Collection，核验名称、声明 hash、数量、文档和维度后，以临时文件、fsync 和原子替换发布索引目录下的 `active.json`。指针及 Collection 记录非秘密的模型身份、维度和格式；新模型向量不能查询旧模型索引。失败保留旧活动索引，重启验证当前/上一个集合；不可恢复选择错误通过 `ToolRetrievalError` 在模型分发前终止。可恢复依赖故障按下面的授权候选规则降级。启用 RAG 后初始化失败也不静默关闭 RAG。
 
@@ -72,4 +75,4 @@ sequenceDiagram
 
 [ActionRuntime](../../src/actions/runtime.py)分别处理原始结果和模型观察。可内联的原始结果写持久 transcript，较大结果可按既有文件发布能力生成引用，发布失败记录可用性与处理原因。模型观察独立限制长度并可用摘要，不能据摘要推断原始字节可读。诊断记录执行身份、选择状态、耗时及结果处理计数，不公开查询或资源正文。
 
-Worker 只加载 Instruction Skill，包括显式 instruction YAML 和未声明 pipeline 的 [SKILL.md](../../tools/skills/pdf-processing/SKILL.md)。Pipeline 引擎保留兼容实现，现行加载、注册和构建入口都将它排除。配置优先级见[配置参考](../reference/configuration.md)，能力注册见[扩展指南](../development/extending.md)。
+Worker 按 Skill 配置读取已启用文件，只注册 Instruction，包括显式 instruction YAML 和未声明 pipeline 的 [SKILL.md](../../tools/skills/pdf-processing/SKILL.md)。Pipeline 引擎保留兼容实现，现行加载、注册和构建入口都将它排除。配置优先级见[配置参考](../reference/configuration.md)，能力注册见[扩展指南](../development/extending.md)。

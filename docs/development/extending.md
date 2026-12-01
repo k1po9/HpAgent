@@ -5,14 +5,14 @@
 ## 添加普通工具
 
 1. 在[工具来源](../../src/sandbox/tools/)声明可信 Pydantic 参数、名称、结果与副作用类别。原生工具看[工厂映射](../../src/sandbox/tools/local/__init__.py)和[路由约定](../../src/sandbox/tools/routing/contracts.py)。文件工具从当前 Run 的候选、操作权限与输出发布入口取资源。
-2. 核对 [Worker 声明目录](../../src/bootstrap/worker_dependencies.py)和 [SandboxManager](../../src/sandbox/sandbox_manager.py)的 Execution 实例注册。在 [agent_tools.yaml](../../config/agent_tools.yaml) 的 `tools` 中声明一次开关和归属组，再核对目标角色是否允许该组。描述与参数 schema 由可信实现提供，角色配置不授予资源权限。
+2. 核对 Worker 声明目录与 SandboxManager 在 Execution 中的注册。在 Native 配置声明工具开关，在 Rules 为新 ID 归组，并检查目标角色是否允许该组。描述与参数 schema 由可信实现提供，资源权限由运行时校验。[工具配置](../reference/configuration.md#agent-工具分配)
 3. 检查无资源、越权、选择降级和正常结果。写入型工具应验证原 Operation 重放、取消与未知副作用。参考[工具契约](../architecture/tools.md)和[现有注册测试](../../test/test_tool_registration_contract.py)。
 
 ## 添加 MCP 或 Instruction Skill
 
-MCP 在[服务配置](../../config/mcp/servers.yaml)声明连接和启用状态，凭据由环境传入。[MCP Adapter](../../src/sandbox/tools/adapters/mcp.py)归一工具 schema 与结果，可信副作用仍由实现决定。检查连接发现、角色分配和执行注册。真实 MCP 健康检查可能连接目标服务，按[脚本入口](../../scripts/README.md)执行。
+MCP 先配置 Server 连接，再在工具白名单绑定内部 ID 和远端名称，最后在 Rules 为该 ID 归组。检查连接发现、角色分配和执行注册。真实 MCP 健康检查的行为见脚本索引。[MCP 配置](../reference/configuration.md#mcp) · [脚本索引](../../scripts/README.md)
 
-Instruction Skill 按 [SKILL.md 解析器](../../src/sandbox/tools/skills/skillmd.py)的规则提供元数据与正文，并通过 [Worker 加载](../../src/bootstrap/worker_dependencies.py)与角色分配。当前加载入口只接收 Instruction；执行说明见[工具架构](../architecture/tools.md)。
+Instruction Skill 使用原生 YAML 或 agentskills.io 的 SKILL.md，在 Skill 配置中声明相对路径和开关，再在 Rules 归组。[Skill 解析器](../../src/sandbox/tools/skills/skillmd.py) · [工具配置](../reference/configuration.md#agent-工具分配)
 
 ## 添加可组合能力
 

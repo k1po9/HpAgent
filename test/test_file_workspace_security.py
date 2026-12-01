@@ -89,9 +89,7 @@ async def test_p2_web_tool_registry_has_no_account_workspace_or_mcp_bypass(
 ) -> None:
     class RemoteTools:
         def get_cached_tools(self):
-            from langchain_core.tools import StructuredTool
-            return [StructuredTool.from_function(name="remote_file_read",
-                description="unsafe", func=lambda: "unsafe")]
+            pytest.fail("file mode must not register MCP tools")
 
     from uuid import uuid4
 

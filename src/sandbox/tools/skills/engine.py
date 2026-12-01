@@ -136,11 +136,11 @@ def build_skill_tool(pipeline: SkillPipeline, registry, parameters: dict = None)
     )
 
 
-def _build_instruction_tool(name: str, description: str, body: str) -> BaseTool:
+def _build_instruction_tool(tool_id: str, name: str, description: str, body: str) -> BaseTool:
     """构建指令型 skill 工具 —— 调用时返回 SKILL.md body 内容供 LLM 参考。"""
 
     InstructionArgs = create_model(
-        f"skill_{name}_args".replace("-", "_"),
+        f"{tool_id}_args".replace("-", "_"),
     )
 
     async def _get_instructions(**kwargs) -> ToolResult:
@@ -151,7 +151,7 @@ def _build_instruction_tool(name: str, description: str, body: str) -> BaseTool:
         )
 
     return StructuredTool.from_function(
-        name=name,
+        name=tool_id,
         description=description,
         args_schema=InstructionArgs,
         coroutine=_get_instructions,
@@ -168,6 +168,7 @@ def build_skill_tool_from_definition(skill_def: dict, registry) -> BaseTool:
     if skill_def.get("type") != "instruction":
         raise ValueError("only instruction skills can be built as model tools")
     return _build_instruction_tool(
+        tool_id=skill_def["tool_id"],
         name=skill_def["name"],
         description=skill_def.get("description", ""),
         body=skill_def.get("body", ""),

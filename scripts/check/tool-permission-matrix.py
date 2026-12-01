@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the current built-in tool policy as a Markdown matrix, without starting a Worker."""
+"""Print the current tool policy as a Markdown matrix, without starting a Worker."""
 import sys
 from pathlib import Path
 
@@ -25,7 +25,7 @@ def main():
         for entry in capability_registrations()
     }
     columns = (("main", "web"), ("main", "qq"), ("worker", "web"), ("subagent", "web"))
-    print("# 内置工具权限矩阵")
+    print("# 工具权限矩阵")
     print("\n“条件允许”仍取决于该列的渠道、下列运行条件和当轮工具选择。")
     print("子执行还须由获准委派的 Generic Work 根执行从本轮只读工具中授予。")
     print("文件工具在 Generic Work 和子执行使用运行资源入口的 Web 默认来源。\n")
@@ -34,7 +34,12 @@ def main():
 
     for name, spec in policy.tools.items():
         routing = NATIVE_ROUTING_SPECS.get(name)
-        if routing is not None and routing.requires_run_file_scope:
+        if spec.source == "mcp":
+            remote = policy.mcp.tools[name]
+            condition = f"MCP 全局、Server 和工具开启，{remote.server} 公布 {remote.remote_name}，文件模式关闭"
+        elif spec.source == "skill":
+            condition = "Skill 全局和单项开启，Instruction 文件加载成功，文件模式关闭"
+        elif routing is not None and routing.requires_run_file_scope:
             condition = "文件模式开启，当前 Run 文件范围与适用文件"
             if name in native and native[name]["metadata"]["side_effect_class"] != "read_only":
                 condition += "，输出发布器"
@@ -69,14 +74,19 @@ def main():
                 status = "渠道限制"
             elif role == "subagent":
                 parent_can_delegate = policy.allows("worker", DELEGATE_TOOL) and policy.allows("worker", name)
-                read_only = native.get(name, {}).get("metadata", {}).get("side_effect_class") == "read_only"
+                effect = native.get(name, {}).get("metadata", {}).get("side_effect_class")
+                if spec.source == "mcp":
+                    effect = policy.mcp.tools[name].side_effect_class
+                elif spec.source == "skill":
+                    effect = "read_only"  # Only Instruction skills can register.
+                read_only = effect == "read_only"
                 status = "需父级授权" if parent_can_delegate and read_only else "不可委派"
             else:
                 status = "条件允许"
             cells.append(status)
         print("| " + " | ".join([f"`{name}`", spec.group, *cells, condition]) + " |")
 
-    print("\n动态 MCP/Skill 使用各自的配置。此矩阵只读取仓库策略与内置定义。")
+    print("\n矩阵读取本地配置。MCP 公布状态及 Skill 加载状态由 Worker 启动时确认。")
 
 
 if __name__ == "__main__":

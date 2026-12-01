@@ -273,7 +273,7 @@ def catalog_checks(registries):
 
     entries = capability_registrations()
     # Reuse production validators; never parse private environment or provider config.
-    policy = checked("config/agent_tools.yaml", lambda: load_tool_policy(ROOT / "config/agent_tools.yaml"))
+    policy = checked("config/tools + config/mcp/servers.yaml", lambda: load_tool_policy(ROOT / "config"))
     checked("capability_bindings", lambda: compose_capabilities(None, services=frozenset()))
     requirements, capabilities = [], []
     for entry in entries:

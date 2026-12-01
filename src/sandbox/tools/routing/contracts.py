@@ -108,7 +108,7 @@ def routing_for(tool: Any, category: str) -> ToolRoutingSpec:
                 f"native tool '{name}' has no explicit routing contract"
             ) from exc
     if category == "mcp":
-        server = str(metadata.get("server") or "unknown")
+        server = str(metadata.get("mcp_server") or "unknown")
         return ToolRoutingSpec(
             capability=f"mcp.{server}.{name}",
             exposure=(

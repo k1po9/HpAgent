@@ -176,9 +176,8 @@ class DelegationActivities:
                 if not set(brief["tool_names"]) <= set(manifest):
                     raise DelegationDenied("branch tools exceed the parent's read-only manifest")
                 for name in brief["tool_names"]:
-                    if name in policy.tools:
-                        policy.require("worker", name)
-                        policy.require("subagent", name)
+                    policy.require("worker", name)
+                    policy.require("subagent", name)
                 for node in brief["node_ids"]:
                     candidate = uow.execute(
                         "SELECT 1 FROM run_resource_candidates WHERE account_id=%s "

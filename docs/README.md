@@ -9,7 +9,8 @@
 | 运行进程、外部依赖、状态存储分工 | [架构总览与 L1](architecture/overview.md) |
 | 命令到有限 Run、Outbox、Workflow 注册、fence、恢复和模型费用 | [执行](architecture/execution.md) |
 | 持续委托、修订、唤醒、协调权和完成 | [Work](architecture/work.md) |
-| 角色工具、MCP/Skill、发现、选择、Sandbox 和 Operation | [工具](architecture/tools.md) |
+| 工具来源、配置开关、角色规则和 MCP Server 连接 | [工具配置](reference/configuration.md#agent-工具分配) |
+| 工具发现、选择、Sandbox 和 Operation | [工具](architecture/tools.md) |
 | Agent 策略、专业调用、委派与结果采用 | [能力](architecture/capabilities.md) |
 | 文件入口、版本、Grant、输出、保存与回收 | [Workspace](architecture/workspace.md) |
 | Hindsight 召回、保留与来源治理 | [记忆](architecture/memory.md) |

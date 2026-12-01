@@ -185,11 +185,12 @@ class ToolVectorStore:
             if not catalog.complete:
                 if previous is None:
                     raise ToolRetrievalError("sync", "catalog_incomplete")
-                # Preserve declarations from failed sources, including on a model rebuild.
                 for name, (_, meta, _) in old_rows.items():
-                    if name not in catalog.excluded_names:
-                        definitions.setdefault(name, json.loads(meta["definition"]))
-                logger.warning("catalog_sync: incomplete sources; preserving non-excluded declarations")
+                    if name not in definitions:
+                        definition = json.loads(meta["definition"])
+                        if catalog.can_preserve(definition):
+                            definitions[name] = definition
+                logger.warning("catalog_sync: incomplete sources; preserving still-configured declarations")
             hashes = {name: _tool_definition_hash(d) for name, d in definitions.items()}
             changed = [name for name in sorted(definitions)
                        if not compatible or name not in old_rows

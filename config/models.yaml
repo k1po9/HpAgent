@@ -65,15 +65,5 @@ tool_rag:
   top_k: 12                    # 每轮注入的工具数量上限
   persist_path: "tools/vectors"  # ChromaDB 持久化路径
 
-# ── MCP Server 配置 ──────────────────────────────────────────────────
-mcp:
-  config_path: "config/mcp/servers.yaml"
-  auto_connect: false  # 白名单未确认前不连接
-
-# ── Skills 配置 ─────────────────────────────────────────────────────
-skills:
-  config_path: "tools/skills/"
-  enabled: false  # 白名单未确认前不加载 Skills
-
 # 正式 Agent 调用使用模型链参数；旧 channel_overrides / rerank.top_n 不参与调用。
 # 工具最终检索上限由 tool_rag.top_k 控制，包含动态重排请求的 top_n。

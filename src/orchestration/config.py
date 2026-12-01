@@ -152,20 +152,6 @@ class ToolRagConfig:
 
 
 @dataclass
-class McpConfig:
-    """MCP Server 配置。"""
-    config_path: str = "config/mcp/servers.yaml"
-    auto_connect: bool = False
-
-
-@dataclass
-class SkillsConfig:
-    """Skills 配置。"""
-    config_path: str = "tools/skills/"
-    enabled: bool = True
-
-
-@dataclass
 class ChannelsConfig:
     """渠道启停配置 —— 控制哪些渠道在 Worker 启动时加载。
 
@@ -216,8 +202,6 @@ class ModelsConfig:
     image: List[ModelEntry] = field(default_factory=list)
     reasoning: List[ModelEntry] = field(default_factory=list)
     tool_rag: ToolRagConfig = field(default_factory=ToolRagConfig)
-    mcp: McpConfig = field(default_factory=McpConfig)
-    skills: SkillsConfig = field(default_factory=SkillsConfig)
     rerank: RerankConfig = field(default_factory=RerankConfig)
     channel_overrides: Dict[str, ChannelOverrideConfig] = field(default_factory=dict)
 
@@ -333,8 +317,7 @@ class ModelsConfig:
 
         sections = {}
         for name, config_type in (
-            ("tool_rag", ToolRagConfig), ("mcp", McpConfig),
-            ("skills", SkillsConfig), ("rerank", RerankConfig),
+            ("tool_rag", ToolRagConfig), ("rerank", RerankConfig),
         ):
             values = _mapping(raw.get(name), f"models.{name}")
             _check_fields(values, {f.name for f in dataclasses.fields(config_type)}, f"models.{name}")
@@ -677,15 +660,6 @@ class AppConfig:
         ws = Path(self.workspace.root)
         if not ws.is_absolute():
             self.workspace.root = str(_root / ws)
-        # models.yaml 中的工具相关路径（同样相对于项目根）
-        mcp_path = Path(self.models.mcp.config_path)
-        if not mcp_path.is_absolute():
-            self.models.mcp.config_path = str(_root / mcp_path)
-
-        skills_path = Path(self.models.skills.config_path)
-        if not skills_path.is_absolute():
-            self.models.skills.config_path = str(_root / skills_path)
-
         rag_path = Path(self.models.tool_rag.persist_path)
         if not rag_path.is_absolute():
             self.models.tool_rag.persist_path = str(_root / rag_path)

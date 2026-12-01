@@ -147,7 +147,8 @@ class SandboxManager:
             }
             sandbox = None
             try:
-                registry = ToolRegistry(log_context=fields)
+                mcp = self._mcp_manager if not self._file_tools_enabled else None
+                registry = ToolRegistry(log_context=fields, mcp_available=mcp.is_tool_available if mcp else None)
 
                 policy = tool_policy()
                 role = agent_role(ctx.get("source_kind", "work"), ctx.get("execution_role", "root"))
@@ -214,11 +215,9 @@ class SandboxManager:
                                 continue
                             register(tool, "native")
 
-                if self._mcp_manager and not self._file_tools_enabled:
-                    for tool in self._mcp_manager.get_cached_tools():
+                if mcp:
+                    for tool in mcp.get_cached_tools():
                         register(tool, "mcp")
-                    logger.debug("Session sandbox: %d MCP tools registered",
-                                 len(self._mcp_manager.get_cached_tools()))
 
                 if self._skill_definitions and not self._file_tools_enabled:
                     from sandbox.tools.skills.engine import build_skill_tool_from_definition

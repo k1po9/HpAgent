@@ -1,0 +1,7 @@
+# Skill 资源路径相对于 root；仅 Instruction 类型能注册。
+enabled: false
+root: tools/skills
+skills:
+  skill__pdf_processing:
+    enabled: false
+    path: pdf-processing/SKILL.md

@@ -56,9 +56,9 @@ def activities(database):
     binding = CapabilityBinding("test.echo", 1, "DeterministicCapabilityWorkflow")
     configured = tool_policy().model_dump()
     configured["groups"]["test_echo"] = {
-        "description": "隔离测试专用能力", "exposure": "always",
+        "description": "隔离测试专用能力", "exposure": "always", "tools": [binding.tool_name],
     }
-    configured["tools"][binding.tool_name] = {"enabled": True, "group": "test_echo"}
+    configured["tools"][binding.tool_name] = {"enabled": True, "group": "test_echo", "source": "native"}
     for role in ("main", "worker"):
         configured["roles"][role]["groups"] += ("test_echo",)
     policy = ToolPolicy.model_validate(configured)

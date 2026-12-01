@@ -24,6 +24,7 @@ HpAgent 是 Web / QQ 共用的 AI 助手平台：Main 面向交互，Work 保存
 - Run 冻结文件候选/版本不等于永久授权；使用和提交仍检查当前 grant、revision、fence。普通文件不依赖 Git，Git 只服务代码任务。
 - 文件入口与不可变字节分开；版本更新保留 CAS；删除入口不绕过引用检查和 GC。
 - 保持账号过滤、组合外键、最小数据库角色权限；不输出 .env、完整容器环境、凭据或模型输入正文。
+- 工具开关分别在 `config/tools/{native,mcp,skills}.yaml`，归组与角色授权在 `config/tools/rules.yaml`，MCP 连接在 `config/mcp/servers.yaml`。MCP 只注册声明且公布的启用 ID，Skill 正文留在运行时资源目录。按[配置参考](docs/reference/configuration.md#agent-工具分配)校验后重启相关 Worker。
 - 当前模块有跨领域依赖；先跟踪实际调用，不假设目录已经实现严格分层。业务改动同步命令、查询、前端与相关契约。
 
 ## 验证选择
