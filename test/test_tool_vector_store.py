@@ -236,8 +236,8 @@ async def test_worker_index_purges_disabled_and_legacy_tool_ids_during_degradati
     embedding = FakeEmbeddingClient()
     old = []
     for name, category in (
-        ("fs_write", "native"), ("mcp__tavily__search", "mcp"), ("skill__pdf_processing", "skill"),
-        ("tavily-search", "mcp"), ("unlisted", "mcp"), ("mcp__example__lookup", "mcp"),
+        ("fs_write", "native"), ("mcp__retired__search", "mcp"), ("skill__pdf_processing", "skill"),
+        ("retired-search", "mcp"), ("unlisted", "mcp"), ("mcp__example__lookup", "mcp"),
     ):
         tool = _tool(metadata={"category": category, "side_effect_class": "read_only"})
         old.append(tool.model_copy(update={"name": name}))
@@ -908,9 +908,12 @@ async def test_worker_dependency_stack_cleans_store_on_failure_and_normal_close(
 ):
     from types import SimpleNamespace
 
+    from support.tool_config import default_config, install_policy
+
     from bootstrap import worker_dependencies as module
     from orchestration.config import AppConfig
 
+    install_policy(tmp_path, monkeypatch, default_config())
     # This Worker composition fixture has no file service; isolate its flags
     # from host configuration and earlier tests that load environment defaults.
     monkeypatch.setenv('FILE_CAPABILITY_ENABLED', 'false')
@@ -1156,9 +1159,12 @@ async def test_empty_retrieval_does_not_claim_no_eligible_tools():
 async def test_rag_initialization_failure_is_distinct_from_disabled(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
+    from support.tool_config import default_config, install_policy
+
     from bootstrap.worker_dependencies import setup_tools
     from orchestration.config import AppConfig
 
+    install_policy(tmp_path, monkeypatch, default_config())
     config = AppConfig()
     config.models.tool_rag.enabled = False
     async with AsyncExitStack() as stack:

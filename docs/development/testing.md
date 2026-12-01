@@ -84,6 +84,8 @@ PYTHONPATH="$PWD:$PWD/src:$PWD/test" python3 -m pytest --require-test-services \
 | OneBot11、群窗口、模型背景 | [传输](../../test/test_onebot11_transport.py)、[群窗口](../../test/test_group_context_v2.py)、[组装](../../test/test_group_context_assembly_v2.py)与[接收/投递](../../test/test_group_context_flow_v2.py)。真实 Redis 用例需要显式专用 GROUP_CONTEXT_TEST_REDIS_URL。 |
 | Memory 权限、保留与配置 | [质量配置](../../test/test_memory_quality_config.py)、[治理持久化](../../test/web_persistence/test_memory_governance.py)、[Retention](../../test/web_persistence/test_memory_retention.py)。真实 Hindsight 单独验证。 |
 
+MCP 离线夹具关闭全局和真实 Server 开关，连接测试按需启用模拟 Server。真实端点使用 [MCP 检活脚本](../reference/configuration.md#mcp)核对。
+
 ## 前端与浏览器
 
 先运行 `make ci-web`。正式构建不包含所有 E2E 文件，完整 TypeScript 检查保留。按风险选 `make e2e-contract` 验证生产构建交互合同，或选 `make e2e-canonical` 验证真实 API 与 Fake 执行器。真实 API 套件使用明确隔离的三个数据库角色、Redis、文件和端口。端口、启动策略及检查见 [Playwright 共用配置](../../web/e2e/config/shared.ts)和 [web/package.json](../../web/package.json)。测试发现、夹具通过、真实系统通过分别记账。

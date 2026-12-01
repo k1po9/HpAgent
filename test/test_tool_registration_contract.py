@@ -288,11 +288,12 @@ async def test_global_skill_switch_skips_even_enabled_files(resource_stack, tmp_
     assert definitions == []
 
 
-async def test_enabled_rag_initialization_failure_is_not_silent_disable(resource_stack, monkeypatch):
+async def test_enabled_rag_initialization_failure_is_not_silent_disable(resource_stack, tmp_path, monkeypatch):
     from bootstrap.worker_dependencies import setup_tools
     from orchestration.config import AppConfig
     from sandbox.tools.routing.models import ToolRetrievalError
 
+    install_policy(tmp_path, monkeypatch, default_config())
     config = AppConfig()
     config.models.tool_rag.enabled = True
     def fail(*args, **kwargs):

@@ -27,7 +27,7 @@ Research 的冻结提示词保持原值，时钟作为独立 system 消息发送
 | [Skill](../../config/tools/skills.yaml) | 顶层 `enabled`、`root`、`skills` 必填。每项填 `enabled` 和相对于 `root` 的 `path`；`root` 相对于项目根。 |
 | [Rules](../../config/tools/rules.yaml) | `groups.<组名>` 的 `description`、`tools`、`exposure` 必填。每个角色填写 `description`、`groups`、`grant`。组可以混合工具来源，每个 ID 恰好出现一次。 |
 
-开关使用 YAML 布尔值 `true` 或 `false`。这些文件没有版本字段；未知键、重复键、跨来源重复 ID、未归组的工具、未知工具、角色或组均会使配置加载失败。工具 ID 为 1–64 位 ASCII 字母、数字、下划线或连字符。仓库默认关闭 MCP 和 Skill。启用或关闭现有工具只需修改工具来源的配置；首次声明一个新 ID 时还需在 Rules 指定归属组。
+开关使用 YAML 布尔值 `true` 或 `false`。这些文件没有版本字段；未知键、重复键、跨来源重复 ID、未归组的工具、未知工具、角色或组均会使配置加载失败。工具 ID 为 1–64 位 ASCII 字母、数字、下划线或连字符。仓库默认启用 [MCP 白名单](../../config/tools/mcp.yaml)，默认关闭 Skill。启用或关闭现有工具只需修改工具来源的配置；首次声明一个新 ID 时还需在 Rules 指定归属组。
 
 Skill 项路径支持 `<name>.yaml` 和 `<name>/SKILL.md`，ID 用 `skill__` 加文件名或目录名（连字符换成下划线）。YAML 的 `name` 须与文件名一致，Markdown 的 frontmatter `name` 须与目录名一致。Worker 只读取全局和单项均开启的文件；缺失或无效文件会报告配置错误。原生 YAML 的 `type: instruction` 或无 `pipeline` 字段的 `SKILL.md` 可进入目录。
 
@@ -284,7 +284,7 @@ ModelEndpoint / CredentialManager / ResourcePool 权限校验，不放入供应�
 
 | 字段 | 取值 |
 | --- | --- |
-| `transport` | `http`（默认）、`sse` 或 `stdio`。以 `/sse` 结尾的 URL 保留自动识别。 |
+| `transport` | `http`（默认，对应 Streamable HTTP）、`sse` 或 `stdio`。以 `/sse` 结尾的 URL 保留自动识别。 |
 | `url`、`headers` | HTTP/SSE 必填 `url`，`headers` 默认空映射。 |
 | `command`、`args`、`env`、`cwd` | stdio 必填 `command`，`args` 默认空列表，`env` 默认空映射并叠加进程环境，`cwd` 默认项目根。 |
 | `request_timeout`、`session_ttl` | 默认分别为 60 秒和 1500 秒，TTL 用于 HTTP/SSE。 |

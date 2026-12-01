@@ -35,11 +35,10 @@ def test_default_roles_preserve_coordinator_boundaries():
     assert policy.allows("subagent", "read_file")
     assert not policy.allows("subagent", "web_search")
     assert not policy.allows("subagent", "result__save")
-    assert not policy.allows("subagent", "mcp__tavily__search")
     assert not policy.allows("main", "skill__pdf_processing")
-    assert len(policy.tools) == 79
-    assert not policy.mcp.enabled and not policy.skills.enabled
-    assert not any(server.enabled for server in policy.servers.values())
+    assert not policy.skills.enabled
+    assert policy.mcp.enabled and all(server.enabled for server in policy.servers.values())
+    assert set(policy.mcp.tools) == set(policy.groups["mcp"].tools)
     assert not policy.allows("main", "fs_read", "mcp")
     for role in ("research", "html", "planning", "evaluation", "tool_summary", "memory_rewrite"):
         assert not any(policy.allows(role, name) for name in harness_tool_names())
@@ -66,18 +65,20 @@ def test_default_roles_preserve_coordinator_boundaries():
     lambda cfg: cfg["rules"]["roles"]["subagent"]["groups"].append("web"),
     lambda cfg: cfg["native"]["tools"]["fs_read"].update(enabled="false"),
     lambda cfg: cfg["mcp"].update(enabled="false"),
-    lambda cfg: cfg["mcp"]["tools"]["mcp__tavily__search"].update(side_effect_class="guessed_write"),
-    lambda cfg: cfg["mcp"]["tools"]["mcp__tavily__search"].update(enabled=1),
+    lambda cfg: cfg["mcp"]["tools"]["mcp__example__lookup"].update(side_effect_class="guessed_write"),
+    lambda cfg: cfg["mcp"]["tools"]["mcp__example__lookup"].update(enabled=1),
     lambda cfg: cfg["skills"].update(enabled="false"),
     lambda cfg: cfg["skills"]["skills"]["skill__pdf_processing"].update(enabled="false"),
-    lambda cfg: cfg["servers"]["servers"]["tavily-mcp"].update(enabled=0),
-    lambda cfg: cfg["mcp"]["tools"]["mcp__tavily__search"].update(server="unknown"),
+    lambda cfg: cfg["servers"]["servers"]["example"].update(enabled=0),
+    lambda cfg: cfg["mcp"]["tools"]["mcp__example__lookup"].update(server="unknown"),
     lambda cfg: cfg["skills"]["skills"]["skill__pdf_processing"].update(path="other/SKILL.md"),
     lambda cfg: cfg["skills"]["skills"]["skill__pdf_processing"].update(path="../pdf-processing/SKILL.md"),
     lambda cfg: cfg["mcp"]["tools"].update(fs_read=next(iter(cfg["mcp"]["tools"].values()))),
     lambda cfg: cfg["mcp"]["tools"].update(skill__pdf_processing=next(iter(cfg["mcp"]["tools"].values()))),
 ])
 def test_configuration_errors_do_not_silently_grant_tools(configuration, tmp_path, change):
+    configuration["servers"]["servers"]["example"] = {"enabled": False, "url": "https://example.invalid"}
+    declare_mcp(configuration, "mcp__example__lookup", side_effect_class="read_only")
     change(configuration)
     with pytest.raises(ValueError):
         load(configuration, tmp_path)

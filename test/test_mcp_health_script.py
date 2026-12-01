@@ -49,13 +49,17 @@ def test_load_config_tracks_missing_environment_variables(tmp_path, monkeypatch)
     assert missing == {"MCP_HEALTH_TEST_TOKEN"}
 
 
-async def test_probe_honors_global_switch_without_connecting(monkeypatch):
-    policy = health.load_tool_policy(health.PROJECT_ROOT / "config")
+async def test_probe_honors_global_switch_without_connecting(tmp_path, monkeypatch):
+    from support.tool_config import default_config, write_config
+
+    config = default_config()
+    config["servers"]["servers"]["example"] = {"enabled": True, "url": "https://example.invalid"}
+    policy = health.load_tool_policy(write_config(tmp_path / "config", config))
 
     def fail(*args):
         raise AssertionError("disabled MCP must not open a connection")
 
     monkeypatch.setattr(health, "build_mcp_session", fail)
-    report = await health.probe_server("tavily-mcp", policy, 1.0)
+    report = await health.probe_server("example", policy, 1.0)
     assert not report.enabled
     assert report.error == "MCP disabled globally"

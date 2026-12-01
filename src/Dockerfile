@@ -5,7 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # 替换 Debian APT 源为国内源（加速构建）
 # RUN sed -i 's/deb.debian.org/mirror.iscas.ac.cn/g' /etc/apt/sources.list.d/debian.sources
 
-# 安装运行时依赖 + nsjail（OS 级沙箱隔离执行）+ Node.js（stock-sdk MCP）
+# 安装运行时依赖
 RUN apt-get update \
       -o Acquire::Check-Valid-Until=false \
       -o Acquire::Retries=5 \
@@ -25,8 +25,6 @@ RUN curl -L --retry 3 --retry-delay 10 \
     -o /usr/local/bin/nsjail \
     ${NSJAIL_MIRROR}https://github.com/google/nsjail/releases/download/3.4/nsjail-3.4-x86_64 \
     && chmod +x /usr/local/bin/nsjail
-
-# RUN npm install -g stock-sdk-mcp@0.2.1
 
 WORKDIR /app
 

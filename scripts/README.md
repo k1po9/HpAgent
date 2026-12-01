@@ -33,7 +33,6 @@
 | `python scripts/check/tool-permission-matrix.py` | 已安装开发依赖；从仓库读取工具策略 | 输出 Web Main、QQ Main、Generic Work 和 Subagent 内置工具权限矩阵，可重定向至 Markdown 文件。离线运行。 |
 | `python scripts/check/mcp-health.py --help` | MCP Server 与工具白名单配置、依赖；`--server/--include-disabled/--timeout/--json/--strict-security` | 校验配置。仅对全局及 Server 均启用的连接执行 initialize 和 tools/list，对照工具 ID 报告缺失的启用项；配置、连接或白名单缺失按退出码报告。 |
 | `python scripts/check/qq-connectivity.py --help` | QQ官方凭据；沙箱开关`QQ_OFFICIAL_SANDBOX` | **请求官方token/gateway并等待WebSocket事件**；不作为离线测试。不输出/公开诊断中的凭据；连接失败非零。 |
-| `bash scripts/dev/mcp.sh --help` | 项目venv与本地MCP依赖；`start/--status/--stop` | 启停本地服务、写`.data/mcp.pids`；只有status只读。开发辅助，不用于生产管理。 |
 | `bash scripts/dev/reset.sh --help` | Docker/Temporal/本地进程权限；选项见帮助 | **可终止进程/Workflow或删除本地数据**；无参数也会执行重置。仅用于可丢弃开发环境。 |
 | `make agent-benchmark-check` / `make agent-benchmark-run` | 项目Python依赖、独立实验环境；`PYTHON`可覆盖；`BENCHMARK_OUTPUT_DIR`可覆盖结果路径 | check探测环境，run调用真实模型并写实验记录。结果默认`artifacts/benchmark-runs/agent_strategy`（忽略）；运行配置还用`.data/benchmarks`。实验口径和输入见下方索引。 |
 | `PYTHONPATH=src python scripts/benchmarks/temporal/temporal_recovery_benchmark.py --help` | 专用Temporal namespace、Worker进程harness；参数见帮助 | SIGKILL实验子进程，写SQLite/标记/逐条与汇总；默认`artifacts/benchmark-runs/temporal/workflow_worker`。不应接入业务namespace。 |
@@ -43,6 +42,8 @@
 | `PYTHONPATH=src python scripts/acceptance/workspace_scale.py --help` | 显式三角色DSN、`FILE_STORE_ROOT/RUN_SCOPE_ROOT`；依赖以requirements为准 | 大规模写入PG与File Store，输出发现/物化规模指标；仅一次性专项隔离验收，不用于共享数据。 |
 
 ## 内部辅助与维护位置
+
+S7-1 在专用 checkout 中运行。冻结批次前，将该 checkout 的 `config/tools/mcp.yaml` 和 `config/tools/skills.yaml` 顶层 `enabled` 设为 `false`。准备批次时会复验这两个开关。
 
 `PYTHONPATH=src python scripts/operations/memory-bank-initialize.py --senders-stopped
 --config config/hindsight.pgroonga.yaml` 用显式 `WORKER_DATABASE_URL` / `HINDSIGHT_URL`

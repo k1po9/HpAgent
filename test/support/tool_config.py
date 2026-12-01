@@ -15,8 +15,13 @@ FILES = {
 
 
 def default_config():
-    return {name: yaml.safe_load((ROOT / "config" / path).read_text(encoding="utf-8"))
-            for name, path in FILES.items()}
+    """Use the repository policy while keeping real MCP connections disabled."""
+    config = {name: yaml.safe_load((ROOT / "config" / path).read_text(encoding="utf-8"))
+              for name, path in FILES.items()}
+    config["mcp"]["enabled"] = False
+    for server in config["servers"]["servers"].values():
+        server["enabled"] = False
+    return config
 
 
 def write_config(config_dir, config):

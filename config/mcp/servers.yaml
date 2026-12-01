@@ -1,38 +1,28 @@
 # MCP 连接与生命周期。工具白名单见 ../tools/mcp.yaml。
 servers:
-  tavily-mcp:
-    enabled: false
-    transport: http
-    url: https://mcp.api-inference.modelscope.net/1cf7c250530c4e/mcp
-    description: tavily-websearch-mcp-server
-    required: false
-  stock-sdk:
-    enabled: false
-    transport: stdio
-    command: node
-    args:
-      - tools/mcp/stock-sdk-runtime/node_modules/stock-sdk-mcp/dist/index.js
-    description: 国内外股票：A股/港股/美股/基金/期货/期权 行情数据
-    request_timeout: 60
-    truncate_limit: 4000
+  real-time_news:
+    enabled: true
+    transport: sse
+    url: https://mcp.api-inference.modelscope.net/1db5a3c9b9b943/sse
+    description: 实时新闻与平台热榜
   amap-maps:
-    enabled: false
+    enabled: true
     transport: http
-    url: https://mcp.api-inference.modelscope.net/e1abf638e8c84e/mcp
-    description: 高德地图（地理编码/POI/路径规划/地点搜索）
+    url: https://mcp.api-inference.modelscope.net/acbd971456ad46/mcp
+    description: 高德地图（地理编码、POI、天气与路径规划）
     request_timeout: 15
-  bazi-mcp:
-    enabled: false
-    transport: http
-    url: https://mcp.api-inference.modelscope.net/6f5b65c7897c43/mcp
-    description: 八字/五行/命理推算
-  howtocook-mcp:
-    enabled: false
-    transport: http
-    url: https://mcp.api-inference.modelscope.net/58c96d150d0943/mcp
-    description: 菜谱查询
   12306-mcp:
-    enabled: false
+    enabled: true
     transport: http
-    url: https://mcp.api-inference.modelscope.net/9b18d6a824ef4e/mcp
-    description: 12306 火车票查询
+    url: https://mcp.api-inference.modelscope.net/982a6cb2f3484c/mcp
+    description: 12306 火车票、车站与列车经停查询
+  howtocook-mcp:
+    enabled: true
+    transport: http
+    url: https://mcp.api-inference.modelscope.net/c4d1c5986a6944/mcp
+    description: 菜谱查询与膳食推荐
+  bazisuanming:
+    enabled: true
+    transport: http
+    url: https://mcp.api-inference.modelscope.net/08ca710535fa4d/mcp
+    description: 八字排盘、反查公历时间与黄历查询

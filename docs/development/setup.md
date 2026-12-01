@@ -59,8 +59,9 @@ Vite 监听 <http://127.0.0.1:5173>，并根据 `web/vite.config.ts` 代理 API�
 docker compose --profile tools up -d temporal-web  # http://127.0.0.1:8088
 # 先按部署文档生成配置，选择 bot，核验镜像；启动后由本人完成协议确认/扫码。
 docker compose --profile qq up -d snowluma
-./scripts/dev/mcp.sh
 ```
+
+主 Worker 按 [MCP 配置](../reference/configuration.md#mcp)连接远程服务。可以在启动 Worker 前用检活脚本核对端点和工具白名单。
 
 开发时使用 `./scripts/operations/logs.sh` 查看日志；使用 `docker compose --profile web down` 停止服务。
 

@@ -850,7 +850,7 @@ class MCPSessionStdio:
     """MCP stdio 传输客户端。
 
     通过子进程 stdin/stdout 通信 JSON-RPC（NDJSON 行分隔）。
-    适用于本地 MCP server（如 stock-sdk-mcp），无需网络连接。
+    适用于通过子进程启动的本地 MCP 服务。
 
     通信模型:
       1. 启动子进程（command + args）
@@ -861,14 +861,6 @@ class MCPSessionStdio:
     并发:
       asyncio.Lock 保证请求串行化。对于 stdio 传输，响应按序返回，
       无需 id 匹配（id 仅做一致性校验）。
-
-    配置格式:
-      stock-sdk:
-        transport: "stdio"
-        command: "node"
-        args: ["tools/mcp/stock-sdk/dist/cli.js", "mcp"]
-        env:
-          STOCK_SDK_MCP_TOOLS: "core"
     """
 
     def __init__(self, name: str, command: str, args: list = None,

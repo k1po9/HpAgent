@@ -70,36 +70,51 @@ groups:
     description: MCP 工具，按内部工具 ID 分配权限。
     exposure: existing
     tools:
-      - mcp__tavily__search
-      - mcp__tavily__extract
-      - mcp__stock_sdk__get_quotes_by_query
-      - mcp__stock_sdk__get_a_share_quotes
-      - mcp__stock_sdk__get_hk_quotes
-      - mcp__stock_sdk__get_us_quotes
-      - mcp__stock_sdk__search_stock
-      - mcp__stock_sdk__get_today_timeline
-      - mcp__stock_sdk__get_history_kline
-      - mcp__stock_sdk__get_kline_with_indicators
-      - mcp__stock_sdk__analyze_stock
-      - mcp__stock_sdk__compare_stocks
-      - mcp__stock_sdk__scan_market
-      - mcp__stock_sdk__get_market_overview
-      - mcp__stock_sdk__get_sector_analysis
+      - mcp__real_time_news__weibo_news
+      - mcp__real_time_news__baidu_news
+      - mcp__real_time_news__zhihu_news
+      - mcp__real_time_news__toutiao_news
+      - mcp__real_time_news__36ke_news
+      - mcp__real_time_news__tx_news
+      - mcp__real_time_news__bli_news
+      - mcp__real_time_news__sougou_news
+      - mcp__real_time_news__sougou_a_news
+      - mcp__real_time_news__pengpai_news
+      - mcp__real_time_news__hupu_news
+      - mcp__real_time_news__hupu_a_news
+      - mcp__real_time_news__douyin_news
+      - mcp__real_time_news__it_news
+      - mcp__real_time_news__huxiu_news
+      - mcp__real_time_news__baidu_tieba_news
+      - mcp__real_time_news__xitu_news
+      - mcp__amap_maps__maps_regeocode
       - mcp__amap_maps__maps_geo
       - mcp__amap_maps__maps_ip_location
-      - mcp__amap_maps__maps_around_search
-      - mcp__amap_maps__maps_text_search
+      - mcp__amap_maps__maps_weather
       - mcp__amap_maps__maps_search_detail
       - mcp__amap_maps__maps_bicycling
-      - mcp__bazi__getBaziDetail
-      - mcp__bazi__getSolarTimes
-      - mcp__bazi__getChineseCalendar
-      - mcp__bazi__getSolarTerms
-      - mcp__howtocook__mcp_howtocook_whatToEat
+      - mcp__amap_maps__maps_direction_walking
+      - mcp__amap_maps__maps_direction_driving
+      - mcp__amap_maps__maps_direction_transit_integrated
+      - mcp__amap_maps__maps_distance
+      - mcp__amap_maps__maps_text_search
+      - mcp__amap_maps__maps_around_search
+      - mcp__12306__get_current_date
+      - mcp__12306__get_stations_code_in_city
+      - mcp__12306__get_station_code_of_citys
+      - mcp__12306__get_station_code_by_names
+      - mcp__12306__get_station_by_telecode
       - mcp__12306__get_tickets
       - mcp__12306__get_interline_tickets
-      - mcp__12306__get_station_code_by_names
-      - mcp__12306__get_station_code_of_citys
+      - mcp__12306__get_train_route_stations
+      - mcp__howtocook__mcp_howtocook_getAllRecipes
+      - mcp__howtocook__mcp_howtocook_getRecipesByCategory
+      - mcp__howtocook__mcp_howtocook_recommendMeals
+      - mcp__howtocook__mcp_howtocook_whatToEat
+      - mcp__howtocook__mcp_howtocook_getRecipeById
+      - mcp__bazisuanming__getBaziDetail
+      - mcp__bazisuanming__getSolarTimes
+      - mcp__bazisuanming__getChineseCalendar
   skills:
     description: Instruction Skill，按工具 ID 分配权限。
     exposure: existing

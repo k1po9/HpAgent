@@ -121,7 +121,7 @@ class ReleaseSmokeTests(unittest.TestCase):
 
 class SafeShellTests(unittest.TestCase):
     def test_help_does_not_call_docker_and_invalid_backup_is_rejected(self):
-        scripts = ['check/release-smoke.sh', 'check/schema-runtime-smoke.sh', 'check/gateway-smoke.sh', 'operations/backup.sh', 'operations/docker-offline-export.sh', 'operations/docker-offline-load.sh', 'dev/mcp.sh', 'dev/reset.sh', 'benchmarks/agent_strategy/agent_strategy.sh']
+        scripts = ['check/release-smoke.sh', 'check/schema-runtime-smoke.sh', 'check/gateway-smoke.sh', 'operations/backup.sh', 'operations/docker-offline-export.sh', 'operations/docker-offline-load.sh', 'dev/reset.sh', 'benchmarks/agent_strategy/agent_strategy.sh']
         with tempfile.TemporaryDirectory() as temp:
             sentinel = Path(temp) / 'CALLED'
             docker = Path(temp) / 'docker'

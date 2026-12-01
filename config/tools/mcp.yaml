@@ -1,210 +1,280 @@
 # MCP 工具白名单。逐项审核后开启；连接见 ../mcp/servers.yaml。
-enabled: false
+enabled: true
 tools:
-  mcp__tavily__search:
-    enabled: false
-    server: tavily-mcp
-    remote_name: tavily-search
+  mcp__real_time_news__weibo_news:
+    enabled: true
+    server: real-time_news
+    remote_name: weibo_news
     side_effect_class: read_only
-    hint: （爪子敲键盘上网冲浪中 🌊）
-    enrich: ' 用于搜索网页信息。实时性较强的数据（股价、天气、新闻）请优先调用对应专业工具。'
-  mcp__tavily__extract:
-    enabled: false
-    server: tavily-mcp
-    remote_name: tavily-extract
+    hint: （正在查看微博热搜 📰）
+  mcp__real_time_news__baidu_news:
+    enabled: true
+    server: real-time_news
+    remote_name: baidu_news
     side_effect_class: read_only
-    hint: （正在阅读网页内容 📖）
-    enrich: ' 用于提取/阅读网页正文内容。'
-  mcp__stock_sdk__get_quotes_by_query:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_quotes_by_query
+    hint: （正在查看百度热榜 📰）
+  mcp__real_time_news__zhihu_news:
+    enabled: true
+    server: real-time_news
+    remote_name: zhihu_news
     side_effect_class: read_only
-    hint: （正在查询股票行情 📈）
-    enrich: ' 优先用于按名称、代码或拼音查询A股、港股、美股实时行情。'
-  mcp__stock_sdk__get_a_share_quotes:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_a_share_quotes
+    hint: （正在查看知乎热榜 📰）
+  mcp__real_time_news__toutiao_news:
+    enabled: true
+    server: real-time_news
+    remote_name: toutiao_news
     side_effect_class: read_only
-    hint: （正在查询A股行情 🏦）
-    enrich: ' 用于已知A股代码时批量查询实时行情和估值字段。'
-  mcp__stock_sdk__get_hk_quotes:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_hk_quotes
+    hint: （正在查看今日头条热榜 📰）
+  mcp__real_time_news__36ke_news:
+    enabled: true
+    server: real-time_news
+    remote_name: 36ke_news
     side_effect_class: read_only
-    hint: （正在查询港股行情 🇭🇰）
-    enrich: ' 用于查询港股实时行情。'
-  mcp__stock_sdk__get_us_quotes:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_us_quotes
+    hint: （正在查看36氪热榜 📰）
+  mcp__real_time_news__tx_news:
+    enabled: true
+    server: real-time_news
+    remote_name: tx_news
     side_effect_class: read_only
-    hint: （正在查询美股行情 🇺🇸）
-    enrich: ' 用于查询美股实时行情。'
-  mcp__stock_sdk__search_stock:
-    enabled: false
-    server: stock-sdk
-    remote_name: search_stock
+    hint: （正在查看腾讯新闻热榜 📰）
+  mcp__real_time_news__bli_news:
+    enabled: true
+    server: real-time_news
+    remote_name: bli_news
     side_effect_class: read_only
-    hint: （正在搜索股票代码 🔍）
-    enrich: ' 名称或代码不确定时使用，支持名称、代码和拼音模糊搜索。'
-  mcp__stock_sdk__get_today_timeline:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_today_timeline
+    hint: （正在查看B站热榜 📰）
+  mcp__real_time_news__sougou_news:
+    enabled: true
+    server: real-time_news
+    remote_name: sougou_news
     side_effect_class: read_only
-    hint: （正在查看当日分时走势 📉）
-    enrich: ' 用于查看A股当日分时价格和成交走势。'
-  mcp__stock_sdk__get_history_kline:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_history_kline
+    hint: （正在查看搜狗热榜 📰）
+  mcp__real_time_news__sougou_a_news:
+    enabled: true
+    server: real-time_news
+    remote_name: sougou_a_news
     side_effect_class: read_only
-    hint: （正在读取历史K线 📊）
-    enrich: ' 用于查询A股日线、周线或月线历史行情。'
-  mcp__stock_sdk__get_kline_with_indicators:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_kline_with_indicators
+    hint: （正在查看搜狗热榜A 📰）
+  mcp__real_time_news__pengpai_news:
+    enabled: true
+    server: real-time_news
+    remote_name: pengpai_news
     side_effect_class: read_only
-    hint: （正在计算技术指标 🧮）
-    enrich: ' 需要MA、MACD、BOLL、KDJ或RSI等技术指标时优先使用。'
-  mcp__stock_sdk__analyze_stock:
-    enabled: false
-    server: stock-sdk
-    remote_name: analyze_stock
+    hint: （正在查看澎湃新闻热榜 📰）
+  mcp__real_time_news__hupu_news:
+    enabled: true
+    server: real-time_news
+    remote_name: hupu_news
     side_effect_class: read_only
-    hint: （正在进行个股综合分析 🧐）
-    enrich: ' 用于一次获取个股行情、K线、技术指标、资金流和分红信息。'
-  mcp__stock_sdk__compare_stocks:
-    enabled: false
-    server: stock-sdk
-    remote_name: compare_stocks
+    hint: （正在查看虎扑步行街热榜 📰）
+  mcp__real_time_news__hupu_a_news:
+    enabled: true
+    server: real-time_news
+    remote_name: hupu_a_news
     side_effect_class: read_only
-    hint: （正在对比多只股票 ⚖️）
-    enrich: ' 用于并排比较2至10只股票的行情和指标。'
-  mcp__stock_sdk__scan_market:
-    enabled: false
-    server: stock-sdk
-    remote_name: scan_market
+    hint: （正在查看虎扑步行街热榜A 📰）
+  mcp__real_time_news__douyin_news:
+    enabled: true
+    server: real-time_news
+    remote_name: douyin_news
     side_effect_class: read_only
-    hint: （正在按条件筛选股票 🔭）
-    enrich: ' 用于根据涨跌幅、换手率、量比、市盈率等条件选股。'
-  mcp__stock_sdk__get_market_overview:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_market_overview
+    hint: （正在查看抖音热榜 📰）
+  mcp__real_time_news__it_news:
+    enabled: true
+    server: real-time_news
+    remote_name: it_news
     side_effect_class: read_only
-    hint: （正在查看市场全景 🌏）
-    enrich: ' 用于获取主要指数、热门行业概念和市场涨跌统计。'
-  mcp__stock_sdk__get_sector_analysis:
-    enabled: false
-    server: stock-sdk
-    remote_name: get_sector_analysis
+    hint: （正在查看IT资讯热榜 📰）
+  mcp__real_time_news__huxiu_news:
+    enabled: true
+    server: real-time_news
+    remote_name: huxiu_news
     side_effect_class: read_only
-    hint: （正在分析行业板块 🧭）
-    enrich: ' 用于查询板块行情、K线及龙头成分股。'
+    hint: （正在查看虎嗅热榜 📰）
+  mcp__real_time_news__baidu_tieba_news:
+    enabled: true
+    server: real-time_news
+    remote_name: baidu_tieba_news
+    side_effect_class: read_only
+    hint: （正在查看百度贴吧热榜 📰）
+  mcp__real_time_news__xitu_news:
+    enabled: true
+    server: real-time_news
+    remote_name: xitu_news
+    side_effect_class: read_only
+    hint: （正在查看稀土掘金热榜 📰）
+  mcp__amap_maps__maps_regeocode:
+    enabled: true
+    server: amap-maps
+    remote_name: maps_regeocode
+    side_effect_class: read_only
+    hint: （正在查坐标对应的地址 📍）
+    enrich: ' 用于从高德坐标反查地址。'
   mcp__amap_maps__maps_geo:
-    enabled: false
+    enabled: true
     server: amap-maps
     remote_name: maps_geo
     side_effect_class: read_only
     hint: （展开地图看了看 🗺️）
-    enrich: ' 用于地址→坐标转换（地理编码）。'
+    enrich: ' 用于从地址或地标查询坐标。'
   mcp__amap_maps__maps_ip_location:
-    enabled: false
+    enabled: true
     server: amap-maps
     remote_name: maps_ip_location
     side_effect_class: read_only
-    hint: （查了查IP在哪 📍）
-    enrich: ' 用于IP地址归属地查询。'
-  mcp__amap_maps__maps_around_search:
-    enabled: false
+    hint: （查了查 IP 在哪 📍）
+  mcp__amap_maps__maps_weather:
+    enabled: true
     server: amap-maps
-    remote_name: maps_around_search
+    remote_name: maps_weather
     side_effect_class: read_only
-    hint: （在地图周围找了找 🔍）
-    enrich: ' 用于周边POI搜索。'
-  mcp__amap_maps__maps_text_search:
-    enabled: false
-    server: amap-maps
-    remote_name: maps_text_search
-    side_effect_class: read_only
-    hint: （在地图上搜了一下 📝）
-    enrich: ' 用于关键词地点搜索。'
+    hint: （正在查询当地天气 ⛅）
   mcp__amap_maps__maps_search_detail:
-    enabled: false
+    enabled: true
     server: amap-maps
     remote_name: maps_search_detail
     side_effect_class: read_only
     hint: （正在查看地图详情 🏠）
-    enrich: ' 用于查看地点/POI详情。'
   mcp__amap_maps__maps_bicycling:
-    enabled: false
+    enabled: true
     server: amap-maps
     remote_name: maps_bicycling
     side_effect_class: read_only
     hint: （正在规划骑行路线 🚲）
-    enrich: ' 用于骑行路径规划。'
-  mcp__bazi__getBaziDetail:
-    enabled: false
-    server: bazi-mcp
-    remote_name: getBaziDetail
+  mcp__amap_maps__maps_direction_walking:
+    enabled: true
+    server: amap-maps
+    remote_name: maps_direction_walking
     side_effect_class: read_only
-    hint: （正在排盘推演八字 ☯️）
-  mcp__bazi__getSolarTimes:
-    enabled: false
-    server: bazi-mcp
-    remote_name: getSolarTimes
+    hint: （正在规划步行路线 🚶）
+  mcp__amap_maps__maps_direction_driving:
+    enabled: true
+    server: amap-maps
+    remote_name: maps_direction_driving
     side_effect_class: read_only
-    hint: （正在计算日出日落 🌅）
-  mcp__bazi__getChineseCalendar:
-    enabled: false
-    server: bazi-mcp
-    remote_name: getChineseCalendar
+    hint: （正在规划驾车路线 🚗）
+  mcp__amap_maps__maps_direction_transit_integrated:
+    enabled: true
+    server: amap-maps
+    remote_name: maps_direction_transit_integrated
     side_effect_class: read_only
-    hint: （翻了翻老黄历 📜）
-    enrich: ' 用于查询农历日期。'
-  mcp__bazi__getSolarTerms:
-    enabled: false
-    server: bazi-mcp
-    remote_name: getSolarTerms
+    hint: （正在规划公共交通路线 🚇）
+  mcp__amap_maps__maps_distance:
+    enabled: true
+    server: amap-maps
+    remote_name: maps_distance
     side_effect_class: read_only
-    hint: （数了数节气 🍃）
-    enrich: ' 用于查询节气信息。'
-  mcp__howtocook__mcp_howtocook_whatToEat:
-    enabled: false
-    server: howtocook-mcp
-    remote_name: mcp_howtocook_whatToEat
+    hint: （正在测量路线距离 📏）
+  mcp__amap_maps__maps_text_search:
+    enabled: true
+    server: amap-maps
+    remote_name: maps_text_search
     side_effect_class: read_only
-    hint: （正在翻菜谱 🍳）
+    hint: （在地图上搜了一下 📝）
+  mcp__amap_maps__maps_around_search:
+    enabled: true
+    server: amap-maps
+    remote_name: maps_around_search
+    side_effect_class: read_only
+    hint: （在地图周围找了找 🔍）
+  mcp__12306__get_current_date:
+    enabled: true
+    server: 12306-mcp
+    remote_name: get-current-date
+    side_effect_class: read_only
+    hint: （正在确认北京时间的日期 📅）
+  mcp__12306__get_stations_code_in_city:
+    enabled: true
+    server: 12306-mcp
+    remote_name: get-stations-code-in-city
+    side_effect_class: read_only
+    hint: （正在查城市里的火车站 🚉）
+    enrich: ' 要列出城市内所有火车站时使用。'
+  mcp__12306__get_station_code_of_citys:
+    enabled: true
+    server: 12306-mcp
+    remote_name: get-station-code-of-citys
+    side_effect_class: read_only
+    hint: （正在查城市的车站代码 🏙️）
+    enrich: ' 要获取用于城市级查票的车站代码时使用。'
+  mcp__12306__get_station_code_by_names:
+    enabled: true
+    server: 12306-mcp
+    remote_name: get-station-code-by-names
+    side_effect_class: read_only
+    hint: （正在查火车站三字码 🚉）
+    enrich: ' 已知具体车站名称时用它查询车站代码。'
+  mcp__12306__get_station_by_telecode:
+    enabled: true
+    server: 12306-mcp
+    remote_name: get-station-by-telecode
+    side_effect_class: read_only
+    hint: （正在查看车站详情 🚉）
   mcp__12306__get_tickets:
-    enabled: false
+    enabled: true
     server: 12306-mcp
     remote_name: get-tickets
     side_effect_class: read_only
     hint: （正在刷火车票 🚄）
     enrich: ' 用于查询火车票余票和班次。'
   mcp__12306__get_interline_tickets:
-    enabled: false
+    enabled: true
     server: 12306-mcp
     remote_name: get-interline-tickets
     side_effect_class: read_only
     hint: （正在计算中转路线 🔄）
     enrich: ' 用于查询中转火车票方案。'
-  mcp__12306__get_station_code_by_names:
-    enabled: false
+  mcp__12306__get_train_route_stations:
+    enabled: true
     server: 12306-mcp
-    remote_name: get-station-code-by-names
+    remote_name: get-train-route-stations
     side_effect_class: read_only
-    hint: （正在查车站代码 🚉）
-    enrich: ' 用于查询火车站三字码。'
-  mcp__12306__get_station_code_of_citys:
-    enabled: false
-    server: 12306-mcp
-    remote_name: get-station-code-of-citys
+    hint: （正在查询列车经停站 🚆）
+  mcp__howtocook__mcp_howtocook_getAllRecipes:
+    enabled: true
+    server: howtocook-mcp
+    remote_name: mcp_howtocook_getAllRecipes
     side_effect_class: read_only
-    hint: （正在查城市车站 🏙️）
-    enrich: ' 用于查询城市所有火车站。'
+    hint: （正在翻阅菜谱大全 📚）
+  mcp__howtocook__mcp_howtocook_getRecipesByCategory:
+    enabled: true
+    server: howtocook-mcp
+    remote_name: mcp_howtocook_getRecipesByCategory
+    side_effect_class: read_only
+    hint: （正在按分类找菜谱 🍲）
+  mcp__howtocook__mcp_howtocook_recommendMeals:
+    enabled: true
+    server: howtocook-mcp
+    remote_name: mcp_howtocook_recommendMeals
+    side_effect_class: read_only
+    hint: （正在搭配一周的菜单 🥗）
+  mcp__howtocook__mcp_howtocook_whatToEat:
+    enabled: true
+    server: howtocook-mcp
+    remote_name: mcp_howtocook_whatToEat
+    side_effect_class: read_only
+    hint: （正在翻菜谱 🍳）
+  mcp__howtocook__mcp_howtocook_getRecipeById:
+    enabled: true
+    server: howtocook-mcp
+    remote_name: mcp_howtocook_getRecipeById
+    side_effect_class: read_only
+    hint: （正在查看食材和做法 🥘）
+  mcp__bazisuanming__getBaziDetail:
+    enabled: true
+    server: bazisuanming
+    remote_name: getBaziDetail
+    side_effect_class: read_only
+    hint: （正在排盘推演八字 ☯️）
+  mcp__bazisuanming__getSolarTimes:
+    enabled: true
+    server: bazisuanming
+    remote_name: getSolarTimes
+    side_effect_class: read_only
+    hint: （正在按八字反查公历时间 📅）
+  mcp__bazisuanming__getChineseCalendar:
+    enabled: true
+    server: bazisuanming
+    remote_name: getChineseCalendar
+    side_effect_class: read_only
+    hint: （翻了翻老黄历 📜）
