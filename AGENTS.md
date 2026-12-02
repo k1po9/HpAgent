@@ -8,7 +8,7 @@ HpAgent 是 Web / QQ 共用的 AI 助手平台：Main 面向交互，Work 保存
 - 命令、执行、恢复：[执行与状态](docs/architecture/execution.md)。
 - 委托、调度、完成、预算：[Work](docs/architecture/work.md)。
 - 文件、权限、版本、保存、GC：[Workspace](docs/architecture/workspace.md)。
-- 前端：先读 [web/AGENTS.md](web/AGENTS.md)，再按需读 [Web 契约](docs/architecture/web-ui.md)。
+- 前端：先读 [web/AGENTS.md](web/AGENTS.md) → [前端地图](docs/reference/frontend-map.md)，再按需读 [Web 业务与数据契约](docs/architecture/web-ui.md)。当前外观不作为重构设计约束。
 - 模型/工具/记忆：[能力](docs/architecture/capabilities.md)、[工具](docs/architecture/tools.md)、[记忆](docs/architecture/memory.md)。数据库写入查[持久化](docs/reference/persistence.md)，配置与 API 从[文档导航](docs/README.md)定位。
 - 环境和验证：[开发环境](docs/development/setup.md)、[测试指南](docs/development/testing.md)、[脚本入口](scripts/README.md)。
 

@@ -30,7 +30,7 @@ body,
   text-align: left;
   padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -99,7 +99,7 @@ body,
   width: 30px;
   height: 30px;
   place-items: center;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .hp-trace-header__actions button:where(:not([class*="lobe-"])):hover:not(:disabled) {
@@ -119,7 +119,7 @@ body,
 
 .hp-trace-badge {
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--hp-subtle);
   color: var(--hp-muted);
 }
@@ -164,7 +164,7 @@ body,
   display: flex;
   align-items: center;
   min-width: 0;
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .hp-trace-tree__row:hover,
@@ -270,7 +270,7 @@ body,
 
 .hp-trace-detail__heading code {
   padding: 2px 5px;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--hp-subtle);
   color: var(--hp-muted);
 }
@@ -304,7 +304,7 @@ body,
   overflow: auto;
   margin: 6px 0 0;
   padding: 10px;
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--hp-subtle);
   font-size: 0.6875rem;
   white-space: pre-wrap;
@@ -315,7 +315,7 @@ body,
   margin-bottom: 14px;
   padding: 10px;
   border: 1px solid var(--hp-control-border);
-  border-radius: 6px;
+  border-radius: 0;
 }
 
 .hp-trace-detail__model-input > div:first-child {

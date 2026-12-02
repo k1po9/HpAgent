@@ -22,10 +22,13 @@ export function RailTrack({ screen }: { screen: Screen }) {
       const from = getComputedStyle(node);
       const frame = { transform: from.transform, width: from.width, height: from.height };
 
+      // Vertical: an ink block straddling the rail's right rule, as on the identity rail.
+      // Horizontal (bottom bar): a bar along the active button's top edge.
+      const rail = nav.closest(".hp-rail")?.getBoundingClientRect() ?? b;
       const end = {
-        transform: `translate(${horizontal ? a.x - b.x + 12 : -10}px, ${horizontal ? -5 : a.y - b.y + 15}px)`,
-        width: `${horizontal ? Math.max(3, a.width - 24) : 3}px`,
-        height: `${horizontal ? 3 : Math.max(3, a.height - 30)}px`,
+        transform: `translate(${horizontal ? a.x - b.x + 12 : rail.right - b.x - 4}px, ${horizontal ? -5 : a.y - b.y + (a.height - 38) / 2}px)`,
+        width: `${horizontal ? Math.max(3, a.width - 24) : 7}px`,
+        height: `${horizontal ? 3 : 38}px`,
       };
       if (
         !animate &&
@@ -36,8 +39,7 @@ export function RailTrack({ screen }: { screen: Screen }) {
         return;
       cancelRef.current();
       Object.assign(node.style, end, { opacity: "1" });
-      if (animate)
-        cancelRef.current = animateSpatial(node, [frame, end], 360, "cubic-bezier(.2,.75,.2,1)");
+      if (animate) cancelRef.current = animateSpatial(node, [frame, end], 260, "steps(3, end)");
     };
     place(previous.current !== null && previous.current !== screen);
     previous.current = screen;

@@ -26,11 +26,19 @@ export function TaskRow({ work, selected }: { work: HpWork; selected?: boolean }
       data-status={work.status}
       data-bucket={p.bucket}
       data-work-id={work.work_id}
+      data-kind={work.requirement.capability_key}
       data-selected={Boolean(selected)}
       className={`hp-lobe-scope hp-task-row ${selected ? "hp-task-row--selected" : ""}`}
     >
       <div className="hp-task-card-symbol">
         <Icon size={19} aria-hidden="true" />
+        <span className="hp-task-code" aria-hidden="true">
+          {work.requirement.capability_key === "reminder"
+            ? "REMIND"
+            : work.requirement.capability_key === "research_report"
+              ? "RESEARCH"
+              : "GENERIC"}
+        </span>
       </div>
       <p className="hp-task-card-meta hp-muted">
         {typeLabel(work)}
@@ -68,7 +76,13 @@ export function TaskRow({ work, selected }: { work: HpWork; selected?: boolean }
         <p key={w}>{w}</p>
       ))}
       {budget && (
-        <p>
+        <p className="hp-task-budget">
+          {limit && limit > 0 ? (
+            // Server-reported used / limit only; reserved stays in the text, outside the ratio.
+            <span className="hp-task-budget-meter" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
+            </span>
+          ) : null}
           模型预算已用 {used.toLocaleString()} / {limit?.toLocaleString() ?? "未知"}
           {limit && limit > 0 ? `（${Math.round((used / limit) * 100)}%）` : ""} · 已预留{" "}
           {(budget.reserved.model_total_tokens ?? 0).toLocaleString()}

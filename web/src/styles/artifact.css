@@ -19,7 +19,7 @@
   color: var(--hp-text);
   background: var(--hp-surface);
   border: 1px solid var(--hp-control-border);
-  border-radius: 7px;
+  border-radius: 0;
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -46,7 +46,7 @@
   width: 100%;
   padding: 16px;
   text-align: left;
-  border-radius: 10px;
+  border-radius: 0;
 }
 .hp-artifact-message-items .hp-artifact-message-card:hover {
   background: var(--hp-surface);
@@ -57,7 +57,7 @@
   box-sizing: content-box;
   flex: none;
   padding: 10px;
-  border-radius: 9px;
+  border-radius: 0;
   background: var(--hp-neutral-soft);
   color: var(--hp-neutral);
 }
@@ -84,7 +84,7 @@
 }
 .hp-artifact-kind {
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--hp-subtle);
 }
 .hp-artifact-message-card[data-status="failed"] .hp-artifact-message-meta {
@@ -99,7 +99,7 @@
   min-height: 36px;
   padding: 5px 10px;
   border: 1px solid var(--hp-border);
-  border-radius: 6px;
+  border-radius: 0;
   color: var(--hp-accent);
   font-size: 13px;
 }
@@ -186,7 +186,7 @@
   margin: 0 0 14px;
   padding: 12px;
   border: 1px solid var(--hp-border);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--hp-subtle);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -241,7 +241,7 @@
 .hp-artifact-history li {
   padding: 14px;
   border: 1px solid var(--hp-border);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--hp-surface);
 }
 .hp-artifact-history button[aria-current="true"] {
@@ -276,7 +276,7 @@
   margin-top: 16px;
   padding: 16px;
   border: 1px solid var(--hp-border);
-  border-radius: 10px;
+  border-radius: 0;
   font-size: 13px;
   line-height: 1.7;
 }
@@ -293,7 +293,7 @@
   line-height: 1.7;
   padding: 12px;
   border: 1px solid var(--hp-control-border);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--hp-surface);
 }
 .hp-artifact-composer > button {
@@ -318,7 +318,7 @@
   flex: 1;
   min-height: 0;
   border: 1px solid var(--hp-border);
-  border-radius: 10px;
+  border-radius: 0;
   background: var(--hp-surface);
 }
 .hp-artifact-runtime-error {
@@ -333,7 +333,7 @@
 .hp-artifact-state {
   padding: 24px 16px;
   border: 1px solid var(--hp-border);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--hp-subtle);
   color: var(--hp-muted);
   text-align: center;

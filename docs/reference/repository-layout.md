@@ -20,3 +20,5 @@
 1. 从 [SendMessage](../../src/application/chat/send_message.py)看命令接收、调用方 UoW、Chat Run 和 Outbox，再对照 [Chat 测试](../../test/web_persistence/test_conversation_commands.py)。
 2. 对照 [AcceptWork](../../src/application/work/accept_work.py)、[AdvanceWork](../../src/application/work/advance_work.py)和 [AdmitWorkRun](../../src/application/work/admit_work_run.py)，区分委托、调度和有限执行。
 3. 顺着 [WorkflowExecutionStore](../../src/web_domain/workflow_execution.py)、[Run 生命周期](../../src/run_domain/lifecycle.py)与查询端投影，核对业务终态和远端观察的边界。
+
+前端组件与样式入口见[前端地图](frontend-map.md)。

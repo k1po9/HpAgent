@@ -87,7 +87,7 @@
   left: -10px;
   inset-block: 0;
   width: 4px;
-  border-radius: 0 4px 4px 0;
+  border-radius: 0;
   background: var(--hp-brand);
 }
 
@@ -203,7 +203,7 @@
 .hp-surface-header button:where(:not([class*="lobe-"])) {
   border: 1px solid var(--hp-control-border);
   background: var(--hp-surface);
-  border-radius: 6px;
+  border-radius: 0;
   min-height: 40px;
   padding: 5px 10px;
 }
@@ -329,7 +329,7 @@
   min-width: 44px;
   padding: 6px 8px;
   border: 1px solid var(--hp-border);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--hp-subtle);
   color: var(--hp-muted);
   font: inherit;
@@ -564,7 +564,7 @@
   left: 0;
   opacity: 0;
   pointer-events: none;
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--hp-brand);
 }
 .hp-surface-retreat {
@@ -578,7 +578,7 @@
 .hp-inspector .hp-inspector-receiver {
   position: relative;
   isolation: isolate;
-  border-radius: 6px;
+  border-radius: 0;
 }
 .hp-inspector-exit .hp-inspector-receiver {
   position: absolute;
@@ -597,7 +597,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: 0;
   pointer-events: none;
   z-index: -1;
   background:
@@ -633,7 +633,7 @@
   position: absolute;
   inset: -8px -6px;
   z-index: -1;
-  border-radius: 8px;
+  border-radius: 0;
   pointer-events: none;
   background:
     radial-gradient(
@@ -656,7 +656,7 @@
   inset: -6px;
   z-index: -1;
   pointer-events: none;
-  border-radius: 8px;
+  border-radius: 0;
   background: linear-gradient(
     90deg,
     transparent,

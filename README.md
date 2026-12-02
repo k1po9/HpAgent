@@ -2,6 +2,8 @@
 
 HpAgent 是支持 Web 和 QQ 的 AI 助手平台。Main 负责对话，Work 保存持续委托，Run 记录一次有限执行，Execution 隔离运行上下文。Web 工作台提供 AI、空间和任务入口，支持文件授权、研究、版本化成果和执行诊断。
 
+前端构成见[前端地图](docs/reference/frontend-map.md)。
+
 ## 本地启动
 
 需要 Git、Docker Engine 和 Docker Compose v2。完整开发栈运行在 Compose 中。

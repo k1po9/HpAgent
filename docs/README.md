@@ -22,6 +22,7 @@
 | 启动、扩展与选测 | [开发环境](development/setup.md) · [扩展指南](development/extending.md) · [测试指南](development/testing.md) |
 | 部署与日常维护 | [部署](operations/deployment.md) · [运行、日志和排障](operations/runbook.md) · [备份与恢复](operations/backup-restore.md) |
 | 人工操作 | [工作台](operations/web-workbench.md) · [账号治理](operations/account-governance.md) |
+| 前端组件、状态与布局入口 | [前端地图](reference/frontend-map.md) · [前端呈现](reference/frontend-presentation.md) |
 
 配套入口随实现相邻维护。[脚本](../scripts/README.md)列依赖、副作用和输出，[Benchmark](../scripts/benchmarks/README.md)列实验入口，[认证原型](../prototypes/auth-transition/README.md)和[回放夹具](../test/fixtures/phase5/README.md)各自维护使用方法。运行时 PDF 指令见 [SKILL.md](../tools/skills/pdf-processing/SKILL.md)。权利与许可见 [LICENSE](../LICENSE)及[第三方声明](../web/THIRD_PARTY_NOTICES.md)。
 

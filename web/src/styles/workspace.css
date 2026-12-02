@@ -160,7 +160,7 @@
 .hp-subject-picker button:where(:not([class*="lobe-"])),
 .hp-surface .hp-operation-form button:where(:not([class*="lobe-"])) {
   border: 1px solid var(--hp-control-border);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 7px 11px;
   min-height: 34px;
   background: var(--hp-surface);
@@ -192,7 +192,7 @@
 .hp-subject-picker input:where(:not([class*="lobe-"])),
 .hp-subject-picker select:where(:not([class*="lobe-"])) {
   border: 1px solid var(--hp-control-border);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 8px 10px;
   min-width: 0;
   max-width: 100%;

@@ -1,10 +1,12 @@
 import { revealConversationReading } from "../mercury/useConversationTransit";
 import { AgentIcon, WorkspaceIcon, TasksIcon } from "../spatial/ReviewIcons";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { UserRound, Menu, Sparkles, LogOut } from "lucide-react";
+import { UserRound, Menu, LogOut } from "lucide-react";
 import { useShell, type Screen } from "../../store/shell";
 import { useAuth } from "../../store/auth";
-import { useWorkbench } from "../../store/workbench";
+import { useWorks } from "../../store/works";
+import { useWorkspace } from "../../store/workspace";
+import { isTerminalRunStatus, useWorkbench } from "../../store/workbench";
 import { ConversationSidebar } from "../ConversationSidebar";
 import { ConversationHeader } from "../conversation/ConversationHeader";
 import { ChatPane } from "../ChatPane";
@@ -34,10 +36,16 @@ import { EntryEffectToggle } from "../entry/EntryEffectToggle";
 import { useShellWidth } from "./useShellWidth";
 
 const screens = [
-  { id: "ai", label: "AI", icon: AgentIcon },
-  { id: "workspace", label: "空间", icon: WorkspaceIcon },
-  { id: "tasks", label: "任务", icon: TasksIcon },
+  { id: "ai", label: "AI", icon: AgentIcon, index: "01", code: "MAIN" },
+  { id: "workspace", label: "空间", icon: WorkspaceIcon, index: "02", code: "WORKSPACE" },
+  { id: "tasks", label: "任务", icon: TasksIcon, index: "03", code: "WORK" },
 ] as const;
+/** Section codes for the canvas status band; decorative, the heading names the page. */
+const sectionCodes: Record<Screen, string> = {
+  ai: "01 MAIN",
+  workspace: "02 WORKSPACE",
+  tasks: "03 WORK",
+};
 export function AppShell() {
   useTaskController();
   const shellRef = useRef<HTMLDivElement>(null);
@@ -82,6 +90,15 @@ export function AppShell() {
   const loading = useWorkbench((s) => s.loadingConversations);
   const creating = useWorkbench((s) => s.creatingConversation);
   const conversationId = useWorkbench((s) => s.activeConversationId);
+  const loadedMessages = useWorkbench((s) => s.messages.length);
+  // Signal lamp facts: a live Run as the store reports it, or a degraded feed. Nothing inferred.
+  const runLive = useWorkbench((s) =>
+    Boolean(s.activeRun && !isTerminalRunStatus(s.activeRun.status)),
+  );
+  const feedDegraded = useWorkbench((s) => s.degraded);
+  // Loaded counts only: neither is a server total.
+  const loadedEntries = useWorkspace((s) => Math.max(0, (s.tree?.nodes.length ?? 1) - 1));
+  const loadedWorks = useWorks((s) => s.items.length);
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState("");
   const [startBinding, setStartBinding] = useState(false);
@@ -194,21 +211,28 @@ export function AppShell() {
       ref={shellRef}
       style={{ "--hp-run-inspector-width": `${runWidth}px` } as CSSProperties}
       data-spatial-motion={motion ? "enabled" : "reduced"}
+      data-theme="dossier"
+      data-screen={route.screen}
       className={`hp-shell ${flow.occupies ? "hp-shell--inspecting" : ""} ${collapsed ? "hp-shell--sidebar-collapsed" : ""}`}
     >
       <div className="hp-rail">
         <span className="hp-brand" aria-label="HpAgent">
           <span className="hp-brand-symbol" aria-hidden="true">
-            <Sparkles size={22} />
+            Hp
           </span>
-          <span className="hp-brand-wordmark">
-            <span className="hp-brand-accent">Hp</span>
-            <span className="hp-brand-name">Agent</span>
+          <span className="hp-brand-wordmark" aria-hidden="true">
+            <span className="hp-brand-accent">HP</span>
+            <span className="hp-brand-name">AGENT</span>
+          </span>
+          <span className="hp-brand-lockup" aria-hidden="true">
+            <b>HPAGENT</b>
+            <span>SYNTHESIZE</span>
+            <span>INFORMATION</span>
           </span>
         </span>
         <nav aria-label="主导航">
           <RailTrack screen={route.screen} />
-          {screens.map(({ id, label, icon: Icon }) => (
+          {screens.map(({ id, label, icon: Icon, index, code }) => (
             <button
               key={id}
               aria-label={label}
@@ -216,8 +240,14 @@ export function AppShell() {
               aria-current={route.screen === id ? "page" : undefined}
               onClick={() => go(id)}
             >
+              <span className="hp-rail-index" aria-hidden="true">
+                {index}
+              </span>
               <Icon aria-hidden="true" />
-              <span>{label}</span>
+              <span className="hp-rail-code" aria-hidden="true">
+                {code}
+              </span>
+              <span className="hp-rail-label">{label}</span>
             </button>
           ))}
         </nav>
@@ -256,6 +286,9 @@ export function AppShell() {
           </button>
           <div className="hp-canvas-heading">
             <span className="hp-page-context">
+              <span className="hp-section-code" aria-hidden="true">
+                {sectionCodes[route.screen]}
+              </span>
               {route.screen === "ai"
                 ? "AI 工作空间"
                 : route.screen === "workspace"
@@ -276,6 +309,33 @@ export function AppShell() {
               </h1>
             )}
           </div>
+          {route.screen === "ai" && conversationId ? (
+            <span className="hp-running-meta" aria-hidden="true">
+              {feedDegraded ? (
+                <i className="hp-signal-lamp" data-state="sync">
+                  SYNC
+                </i>
+              ) : runLive ? (
+                <i className="hp-signal-lamp" data-state="live">
+                  LIVE
+                </i>
+              ) : null}
+              <span>REC</span>
+              <b>{String(loadedMessages).padStart(3, "0")}</b>
+              <span>LOADED</span>
+            </span>
+          ) : route.screen !== "ai" ? (
+            <span className="hp-running-meta" aria-hidden="true">
+              <span>{route.screen === "workspace" ? "SPECIMENS" : "COMMISSIONS"}</span>
+              <b>
+                {String(route.screen === "workspace" ? loadedEntries : loadedWorks).padStart(
+                  3,
+                  "0",
+                )}
+              </b>
+              <span>LOADED</span>
+            </span>
+          ) : null}
           <div
             ref={setReadingControlsHost}
             className="hp-reading-controls"

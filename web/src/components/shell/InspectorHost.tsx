@@ -211,9 +211,17 @@ function InspectorContent({
       >
         {hasReceiver && inspector.kind !== "run" && reception}
         {!reveal && (
-          <p className="hp-inspector-receiving" role="status">
-            正在接纳对象…
-          </p>
+          // The waiting sheet assembles itself; the words stay for assistive technology.
+          <div className="hp-inspector-receiving" role="status">
+            <span className="hp-sr-only">正在接纳对象…</span>
+            <i className="hp-assembly-plate" aria-hidden="true" />
+            <i className="hp-assembly-chip" aria-hidden="true" />
+            <i className="hp-assembly-row" aria-hidden="true" />
+            <i className="hp-assembly-row" aria-hidden="true" />
+            <i className="hp-assembly-row" aria-hidden="true" />
+            <i className="hp-assembly-row" aria-hidden="true" />
+            <i className="hp-assembly-scan" aria-hidden="true" />
+          </div>
         )}
         <div
           hidden={!flow.detailsReveal}

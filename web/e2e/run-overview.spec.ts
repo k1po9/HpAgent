@@ -36,7 +36,7 @@ test("success preserves raw reply, truthful cross-day timing and approval naviga
   await expect(page.getByText("执行 1分 29秒", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "查看操作审批" })).toHaveCSS(
     "background-color",
-    "rgb(243, 246, 248)",
+    "rgb(242, 241, 237)",
   );
   await page.screenshot({ path: `${evidence}/after-desktop.png` });
   const edge = page.getByRole("separator", { name: "调整执行详情宽度" });
@@ -143,11 +143,11 @@ test("approved card and proportional timeline keep exact positions without label
   await expect(page.getByText("创建 / 开始", { exact: true })).toBeVisible();
   await expect(page.locator(".hp-run-overview")).toHaveCSS(
     "background-color",
-    "rgb(255, 255, 255)",
+    "rgb(248, 247, 243)",
   );
   await expect(page.locator(".hp-run-completion")).toHaveCSS(
     "background-color",
-    "rgb(225, 242, 235)",
+    "rgb(231, 229, 225)",
   );
   await page.screenshot({ path: `${evidence}/approved-desktop.png` });
   await page
