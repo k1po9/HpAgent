@@ -160,15 +160,15 @@
   height: 40px;
   padding: 3px;
   border: 1px solid var(--d-slab-line);
-  border-radius: 0;
+  border-radius: 10px;
   background: transparent;
   box-shadow: none;
 }
-.hp-shell[data-theme="dossier"] .hp-strategy .hp-strategy__item {
+.hp-shell[data-theme="dossier"] .hp-composer .hp-strategy button.hp-strategy__item {
   height: 32px;
   min-width: 48px;
   padding: 0 12px;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--d-slab-label);
   font-family: var(--d-cjk);
@@ -185,7 +185,7 @@
 }
 .hp-shell[data-theme="dossier"] .hp-strategy .hp-strategy__indicator {
   /* A paper tag sliding on the slab (L2 on L3); the send key keeps the one orange stamp. */
-  border-radius: 0;
+  border-radius: 8px;
   background: var(--d-card);
   box-shadow: var(--d-depth-2);
   transition-timing-function: var(--d-spring);
