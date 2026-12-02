@@ -232,15 +232,44 @@ body:has(.hp-shell[data-theme="dossier"])
 }
 
 /* ───────────── 02 WORKSPACE: the specimen library ───────────── */
+.hp-shell[data-theme="dossier"][data-screen="workspace"] .hp-main-canvas {
+  --workspace-gutter: max(16px, 5cqw, calc((100cqw - 1440px) / 2));
+}
+.hp-shell[data-theme="dossier"][data-screen="workspace"] .hp-canvas-header[data-workspace] {
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+}
+.hp-shell[data-theme="dossier"][data-screen="workspace"]
+  .hp-canvas-header[data-workspace]
+  .hp-canvas-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hp-shell[data-theme="dossier"][data-screen="workspace"] .hp-canvas-header[data-workspace]::before,
+.hp-shell[data-theme="dossier"][data-screen="workspace"] .hp-canvas-header[data-workspace]::after {
+  display: none;
+}
+.hp-shell[data-theme="dossier"][data-screen="workspace"]
+  .hp-canvas-header[data-workspace]
+  .hp-sidebar-toggle {
+  margin: 12px 16px 0;
+}
+.hp-shell[data-theme="dossier"][data-screen="workspace"] .hp-screen-scroll {
+  padding-inline: var(--workspace-gutter);
+}
 .hp-shell[data-theme="dossier"] .hp-workspace-screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 16px 24px;
-  max-width: calc(var(--read-margin) + var(--read-gap) + var(--read-body) + 160px);
+  max-width: none;
   margin: 0;
-  padding: 32px var(--read-ruler) 48px var(--read-inset);
-  transition: padding-left 420ms var(--d-glide);
+  padding: 0 0 48px;
 }
 .hp-shell[data-theme="dossier"]
   .hp-workspace-screen
@@ -441,7 +470,7 @@ body:has(.hp-shell[data-theme="dossier"])
   color: var(--d-orange-text);
 }
 
-/* Directory tree: a ruled index with tick indents. */
+/* Directory tree: use the Tree component’s own indentation. */
 .hp-shell[data-theme="dossier"] .hp-workspace-directory-tree .lobe-tree__node {
   position: relative;
   min-height: 36px;
@@ -450,23 +479,6 @@ body:has(.hp-shell[data-theme="dossier"])
   color: var(--d-mute);
   transition: color 0.3s var(--d-ease);
 }
-.hp-shell[data-theme="dossier"] .hp-workspace-directory-tree .lobe-tree__panel {
-  margin-left: 11px;
-  padding-left: 8px;
-  border-left: 1px solid var(--d-line);
-}
-.hp-shell[data-theme="dossier"]
-  .hp-workspace-directory-tree
-  .lobe-tree__panel
-  .lobe-tree__node::before {
-  content: "";
-  position: absolute;
-  left: -8px;
-  top: 50%;
-  width: 6px;
-  height: 1px;
-  background: var(--d-ink);
-}
 .hp-shell[data-theme="dossier"] .hp-workspace-directory-tree .lobe-tree__node:hover {
   background: rgb(17 18 20 / 3%);
   color: var(--d-ink);
@@ -474,8 +486,8 @@ body:has(.hp-shell[data-theme="dossier"])
 .hp-shell[data-theme="dossier"]
   .hp-workspace-directory-tree
   .lobe-tree__node:is([aria-selected="true"], [data-selected]) {
-  background: transparent;
-  box-shadow: inset 4px 0 0 var(--d-orange);
+  background: color-mix(in srgb, var(--d-orange) 13%, transparent);
+  box-shadow: none;
   color: var(--d-ink);
   font-weight: 700;
 }
@@ -1022,7 +1034,11 @@ body:has(.hp-shell[data-theme="dossier"])
 @media (max-width: 959px) {
   .hp-shell[data-theme="dossier"] .hp-workspace-screen {
     grid-template-columns: minmax(0, 1fr);
-    padding: 20px 16px 32px;
+    padding: 20px 0 32px;
+  }
+  .hp-shell[data-theme="dossier"] .hp-workspace-screen > .hp-workspace-toolbar {
+    grid-area: auto / 1;
+    justify-self: start;
   }
   .hp-shell[data-theme="dossier"] .hp-workspace-search {
     grid-template-columns: minmax(0, 1fr) auto;

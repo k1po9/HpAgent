@@ -5,7 +5,6 @@ import { UserRound, Menu, LogOut } from "lucide-react";
 import { useShell, type Screen } from "../../store/shell";
 import { useAuth } from "../../store/auth";
 import { useWorks } from "../../store/works";
-import { useWorkspace } from "../../store/workspace";
 import { isTerminalRunStatus, useWorkbench } from "../../store/workbench";
 import { ConversationSidebar } from "../ConversationSidebar";
 import { ConversationHeader } from "../conversation/ConversationHeader";
@@ -97,7 +96,6 @@ export function AppShell() {
   );
   const feedDegraded = useWorkbench((s) => s.degraded);
   // Loaded counts only: neither is a server total.
-  const loadedEntries = useWorkspace((s) => Math.max(0, (s.tree?.nodes.length ?? 1) - 1));
   const loadedWorks = useWorks((s) => s.items.length);
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState("");
@@ -275,7 +273,10 @@ export function AppShell() {
         {sidebar}
       </Surface>
       <main className="hp-main-canvas">
-        <header className="hp-canvas-header">
+        <header
+          className="hp-canvas-header"
+          data-workspace={route.screen === "workspace" || undefined}
+        >
           <button
             className="hp-sidebar-toggle"
             title="打开侧栏"
@@ -324,15 +325,10 @@ export function AppShell() {
               <b>{String(loadedMessages).padStart(3, "0")}</b>
               <span>LOADED</span>
             </span>
-          ) : route.screen !== "ai" ? (
+          ) : route.screen === "tasks" ? (
             <span className="hp-running-meta" aria-hidden="true">
-              <span>{route.screen === "workspace" ? "SPECIMENS" : "COMMISSIONS"}</span>
-              <b>
-                {String(route.screen === "workspace" ? loadedEntries : loadedWorks).padStart(
-                  3,
-                  "0",
-                )}
-              </b>
+              <span>COMMISSIONS</span>
+              <b>{String(loadedWorks).padStart(3, "0")}</b>
               <span>LOADED</span>
             </span>
           ) : null}
