@@ -38,9 +38,11 @@
   border-color: transparent;
   box-shadow: var(--d-depth-2);
 }
-.hp-shell[data-theme="dossier"] .hp-run-detail {
+.hp-shell[data-theme="dossier"] .hp-runstrip .hp-run-detail {
   border: 0;
   border-left: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 /* L3 slabs */
 .hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content,
@@ -490,12 +492,12 @@ body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] [role="tooltip
 
 /* Execution sheet: fixed columns, one 48px row, the meta strip under it. */
 .hp-shell[data-theme="dossier"] .hp-run-detail {
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   min-height: 48px;
 }
 .hp-shell[data-theme="dossier"] .hp-run-reference-kind {
-  justify-content: center;
-  padding: 0;
+  justify-content: flex-start;
+  padding: 0 0 0 14px;
 }
 .hp-shell[data-theme="dossier"] .hp-run-reference-copy {
   padding: 14px 0;
@@ -536,6 +538,7 @@ body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] [role="tooltip
   white-space: nowrap;
 }
 .hp-shell[data-theme="dossier"] .hp-composer:focus-within {
+  --d-composer-ink: var(--d-ink);
   box-shadow: var(--d-depth-3-lift);
   transform: translateY(-2px);
 }
@@ -1103,40 +1106,60 @@ body:has(.hp-shell[data-theme="dossier"]) :is(.hp-filament-head, .hp-filament-sp
   transition:
     margin-left 420ms var(--d-glide),
     box-shadow 0.4s var(--d-ease),
-    transform 0.4s var(--d-spring);
+    transform 0.4s var(--d-spring),
+    --d-composer-ink 0.5s var(--d-ease);
 }
 .hp-shell[data-theme="dossier"] :is(.hp-loadmore, .hp-reading-folded) {
   transition: margin-left 420ms var(--d-glide);
 }
 
-/* Four inks, four printing techniques — the same black, never the same material.
-   1. Solid ink: the composer, the one live device. A faint sheen; the only slab that glows. */
-.hp-shell[data-theme="dossier"] .hp-composer {
-  background: linear-gradient(180deg, #1b1c1f 0%, var(--d-ink) 42%);
+/* Registered so the slab ink can ease. An unregistered custom property snaps. */
+@property --d-composer-ink {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #343536;
 }
 
-/* 2. Carbon copy: the operator's request is a filed duplicate — graphite with a dot screen,
-   its paper original peeking out behind the upper-left edge. */
+/* Four inks, four printing techniques — the same black, never the same material.
+   1. Solid ink: the composer, the one live device. A faint sheen; the only slab that glows.
+      Idle ink is lifted toward paper; focus returns it to --d-ink. */
+.hp-shell[data-theme="dossier"] .hp-composer {
+  --d-composer-ink: #343536;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--d-composer-ink) 96%, #fff) 0%,
+    var(--d-composer-ink) 42%
+  );
+}
+
+/* 2. The sent question is a paper note, the same stock as the answer. */
 .hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content {
-  background-color: #2b2c30;
-  background-image: radial-gradient(rgb(242 240 235 / 9%) 0.7px, transparent 1.1px);
-  background-size: 4px 4px;
-  box-shadow:
-    -6px -6px 0 0 var(--d-tab),
-    -6px -6px 0 1px rgb(17 18 20 / 10%),
-    0 14px 30px -20px rgb(17 18 20 / 55%);
-  color: #ecebe6;
+  border: 1px solid rgb(17 18 20 / 16%);
+  border-radius: 12px;
+  background: var(--d-card);
+  background-image: none;
+  box-shadow: none;
+  color: var(--d-ink);
 }
 .hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content::before {
-  /* Printed edge, not emitted light: the glow stays with the composer. */
-  width: 2px;
-  background: var(--d-lime);
-  box-shadow: none;
+  content: none;
 }
 
-/* 3. Hatching: machine parts of a run — the RUN cell and the live head strip are ruled
-   diagonally, like a mechanical drawing's section fill. */
-.hp-shell[data-theme="dossier"] .hp-run-reference-kind,
+/* 3. A finished run is a quiet sheet. Only the live head strip keeps the ink hatch. */
+.hp-shell[data-theme="dossier"] .hp-run-detail {
+  border: 1px solid rgb(17 18 20 / 14%);
+  border-radius: 12px;
+  background: var(--d-card);
+  box-shadow: none;
+}
+.hp-shell[data-theme="dossier"] .hp-run-reference-kind {
+  background: transparent;
+  color: var(--d-orange-text);
+}
+.hp-shell[data-theme="dossier"] .hp-run-card-status {
+  background: transparent;
+  color: var(--d-mute);
+}
 .hp-shell[data-theme="dossier"] .hp-runstrip::before {
   background: repeating-linear-gradient(135deg, var(--d-ink) 0 5px, #2c2d31 5px 6.5px);
 }

@@ -706,29 +706,23 @@ body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] {
   color: var(--d-mute);
 }
 .hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content {
-  /* The operator's entry is an ink slab: what was asked, set in reverse. */
+  /* The question already sent sits on the same paper as the answer. */
   position: relative;
   display: block;
   max-width: none;
   margin: 0;
-  padding: 16px 20px 16px 22px;
-  border: 0;
-  border-radius: 0;
-  background: var(--d-ink);
+  padding: 14px 16px;
+  border: 1px solid rgb(17 18 20 / 16%);
+  border-radius: 12px;
+  background: var(--d-card);
   box-shadow: none;
-  color: var(--d-inv);
+  color: var(--d-ink);
   font-size: 15px;
   line-height: 1.7;
   letter-spacing: 0.02em;
 }
 .hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--d-lime);
+  content: none;
 }
 .hp-shell[data-theme="dossier"] .hp-msg[data-role="user"] .hp-message-content * {
   color: inherit;
@@ -912,11 +906,12 @@ body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] {
   min-height: 0;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--d-ink);
-  border-radius: 0;
+  border: 1px solid rgb(17 18 20 / 14%);
+  border-radius: 12px;
   background: var(--d-card);
   box-shadow: none;
   color: var(--d-ink);
+  overflow: hidden;
   text-align: left;
   transition: background-color 0.3s var(--d-ease);
 }
@@ -928,16 +923,16 @@ body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] {
 }
 .hp-shell[data-theme="dossier"] .hp-run-reference-kind {
   grid-area: kind;
-  align-self: stretch;
+  align-self: center;
   display: flex;
   align-items: center;
-  padding: 0 12px;
-  background: var(--d-ink);
-  color: var(--d-inv);
+  padding: 0 0 0 14px;
+  background: transparent;
+  color: var(--d-orange-text);
   font-family: var(--d-display);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
 }
 .hp-shell[data-theme="dossier"] .hp-run-reference-copy {
   grid-area: copy;
@@ -969,12 +964,12 @@ body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] {
   align-items: center;
   gap: 6px;
   margin-right: 12px;
-  padding: 3px 8px;
+  padding: 0;
   border: 0;
   border-radius: 0;
-  background: var(--d-ink);
+  background: transparent;
   box-shadow: none;
-  color: var(--d-inv);
+  color: var(--d-mute);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -988,6 +983,7 @@ body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] {
   flex: none;
   width: 6px;
   height: 6px;
+  border-radius: 50%;
   background: currentcolor;
 }
 .hp-shell[data-theme="dossier"] .hp-run-card-status[data-status="failed"],
