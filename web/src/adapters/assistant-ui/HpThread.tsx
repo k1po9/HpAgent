@@ -553,6 +553,11 @@ export function HpThread({
             >
               <ThreadPrimitive.Empty>
                 <div className="hp-thread-empty">
+                  <span className="hp-empty-plate" aria-hidden="true">
+                    <span className="hp-empty-plate__tab">NEW FILE</span>
+                    <b>01</b>
+                    <span>MAIN · DIALOGUE</span>
+                  </span>
                   <Text as="p" size="5" weight="bold">
                     把想法，推进一步。
                   </Text>
@@ -561,6 +566,14 @@ export function HpThread({
                       ? "输入问题，或添加资料与 HpAgent 一起开始。"
                       : "输入问题，与 HpAgent 一起开始。"}
                   </p>
+                  <ul className="hp-empty-keys" aria-label="输入快捷键">
+                    <li>
+                      <kbd>ENTER</kbd>发送
+                    </li>
+                    <li>
+                      <kbd>SHIFT + ENTER</kbd>换行
+                    </li>
+                  </ul>
                 </div>
               </ThreadPrimitive.Empty>
               <ThreadPrimitive.Messages>

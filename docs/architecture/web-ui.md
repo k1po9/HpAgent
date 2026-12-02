@@ -47,6 +47,7 @@ Run 概览与任务执行输出可按需读取能力成果，独立展示 outcom
 ## AI 对话与执行
 
 `ConversationSidebar` 使用 cursor 分页、日期分组和已加载标题筛选；`ConversationHeader` 改名使用版本检查，冲突保留输入。`HpThread` 复用同一 external-store runtime 渲染消息，受控 Composer 保留 IME、草稿、附件、历史锚点和底部跟随；快速映射 ReAct，深度映射 Plan-and-Execute。
+新对话欢迎区展示静态月下山峦封面、欢迎语和输入快捷键。聊天区域宽度达到 856px 时封面与文案左右排列，否则上下排列。
 
 发送意图冻结 key 和 payload。未知 POST 先查权威快照，用户确认时重放原意图；仅对应草稿版本在成功后清空，发送锁按对话隔离。A→B→A 期间迟到的成功 POST 在账户和发送目标仍一致时重新同步当前对话，旧空快照不得覆盖新消息。
 
