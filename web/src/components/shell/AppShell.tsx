@@ -245,7 +245,10 @@ export function AppShell() {
         {sidebar}
       </Surface>
       <main className="hp-main-canvas">
-        <header className="hp-canvas-header">
+        <header
+          className="hp-canvas-header"
+          data-workspace={route.screen === "workspace" || undefined}
+        >
           <button
             className="hp-sidebar-toggle"
             title="打开侧栏"
