@@ -1019,6 +1019,35 @@ body:has(.hp-shell[data-theme="dossier"]) :is(.hp-filament-head, .hp-filament-sp
   align-self: flex-start;
   justify-self: start;
 }
+@container canvas (min-width: 856px) {
+  .hp-shell[data-theme="dossier"] .hp-thread-empty {
+    justify-self: stretch;
+    align-self: stretch;
+    min-height: 100%;
+    margin-top: 0;
+    align-content: center;
+    grid-template-columns: 45% 1fr;
+    column-gap: 32px;
+  }
+  .hp-shell[data-theme="dossier"] .hp-empty-plate {
+    grid-row: 1 / 4;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 5 / 3;
+  }
+  .hp-shell[data-theme="dossier"] .hp-thread-empty > p.rt-Text {
+    align-self: end;
+    margin-top: 0;
+    font-size: 28px;
+    line-height: 1.3;
+  }
+  .hp-shell[data-theme="dossier"] .hp-thread-empty > p + p {
+    align-self: center;
+  }
+  .hp-shell[data-theme="dossier"] .hp-empty-keys {
+    align-self: start;
+  }
+}
 .hp-shell[data-theme="dossier"] .hp-runstrip .hp-run-detail {
   box-shadow: none;
 }

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 210">
+  <defs>
+    <radialGradient id="halo">
+      <stop offset=".36" stop-color="#fff"/>
+      <stop offset=".41" stop-color="#bdc9d6"/>
+      <stop offset=".52" stop-color="#64758b"/>
+      <stop offset=".72" stop-color="#252e40"/>
+      <stop offset="1" stop-color="#0c1019"/>
+    </radialGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".5" stop-color="#e4edff"/>
+      <stop offset="1" stop-color="#ff9149"/>
+    </linearGradient>
+    <radialGradient id="planet" cy=".72" r=".72">
+      <stop offset=".54" stop-color="#090c14"/>
+      <stop offset=".89" stop-color="#202738"/>
+      <stop offset="1" stop-color="#526077"/>
+    </radialGradient>
+    <radialGradient id="light">
+      <stop stop-color="#fff"/>
+      <stop offset=".22" stop-color="#ffe8b8"/>
+      <stop offset=".55" stop-color="#ff852d" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ff792a" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="stars" width="103" height="79" patternUnits="userSpaceOnUse">
+      <path d="M9 32h1m21-17h1m39 44h1m19-37h1M48 72h1M37 43h1" stroke="#c6dcff" opacity=".55"/>
+    </pattern>
+  </defs>
+  <path fill="#0c1019" d="M0 0h350v210H0z"/>
+  <circle cx="240" cy="105" r="160" fill="url(#halo)"/>
+  <path fill="url(#stars)" d="M0 0h350v210H0z"/>
+  <g transform="translate(240 105)">
+    <g fill="none" stroke="#e4edff" stroke-width=".6" opacity=".45">
+      <circle r="86"/>
+      <circle r="92" stroke-dasharray="1 5"/>
+      <circle r="126"/>
+      <path d="M0-105V105M-240 0H110"/>
+    </g>
+    <circle r="60" fill="url(#planet)" stroke="url(#rim)" stroke-width="1.6"/>
+    <ellipse cy="60" rx="53" ry="12" fill="url(#light)" opacity=".78"/>
+    <ellipse rx="162" ry="8" fill="url(#light)"/>
+    <ellipse rx="187" ry="1.4" fill="url(#light)"/>
+    <circle r="18" fill="url(#light)"/>
+    <path fill="white" d="M0-22 1.7-2 32 0 1.7 2 0 22-1.7 2-32 0-1.7-2Z"/>
+    <circle cx="-61" cy="-61" r="2" fill="#fff"/>
+    <circle cx="61" cy="61" r="2" fill="#ff913f"/>
+  </g>
+</svg>
