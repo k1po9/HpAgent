@@ -1235,7 +1235,7 @@ body:has(.hp-shell[data-theme="dossier"]) [data-lobe-portal-host] {
   height: 168px;
   margin: 32px 0 16px;
   padding: 16px 20px;
-  background: #0c1019 url("./welcome-eclipse.svg") center / cover;
+  background: #0c1019 url("./welcome-moon.svg") center / cover;
   color: #fff;
 }
 .hp-empty-plate__tab {
