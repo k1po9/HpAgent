@@ -26,7 +26,10 @@ class ModelMapTests(unittest.TestCase):
                "SILICONFLOW_BASE_URL": "https://fixture.invalid/v1",
                "SILICONFLOW_EMBEDDING_MODEL": "vector", "SILICONFLOW_RERANK_MODEL": "rank",
                "SILICONFLOW_FLAGSHIP_MODEL": "reasoner",
-               "SILICONFLOW_STANDARD_MODEL": "chat-model", "SILICONFLOW_HIGHSPEED_MODEL": "fast-model"}
+               "SILICONFLOW_HIGHSPEED_MODEL": "fast-model",
+               "DEEPSEEK_API_KEY": "fixture-chat-secret",
+               "DEEPSEEK_API_BASE_URL": "https://fixture.invalid/v1",
+               "DEEPSEEK_STANDARD_MODEL": "chat-model"}
         hindsight = {}
         for prefix, model in [("HINDSIGHT_API_LLM", "memory-model"),
                               ("HINDSIGHT_API_EMBEDDINGS_OPENAI", "memory-vector"),
@@ -42,6 +45,7 @@ class ModelMapTests(unittest.TestCase):
     def test_role_routing_and_separate_memory_without_keys_in_report(self):
         report = model_map.summarize(self.fixture())
         routes = {row["category"]: row for row in report["routes"]}
+        self.assertEqual(routes["chat"]["provider"], "deepseek")
         self.assertEqual(routes["chat"]["model"], "chat-model")
         self.assertEqual(routes["fast"]["model"], "fast-model")
         self.assertEqual(routes["reasoning"]["model"], "reasoner")
@@ -81,16 +85,16 @@ class ModelMapTests(unittest.TestCase):
 
     def test_host_environment_does_not_complete_missing_worker_variable(self):
         fixture = self.fixture()
-        del fixture["services"]["hpagent"]["environment"]["SILICONFLOW_STANDARD_MODEL"]
-        with patch.dict(os.environ, {"SILICONFLOW_STANDARD_MODEL": "unrelated-host-model"}):
+        del fixture["services"]["hpagent"]["environment"]["DEEPSEEK_STANDARD_MODEL"]
+        with patch.dict(os.environ, {"DEEPSEEK_STANDARD_MODEL": "unrelated-host-model"}):
             report = model_map.summarize(fixture)
             self.assertTrue(any(issue.startswith("chat") for issue in report["issues"]))
-            self.assertEqual(os.environ["SILICONFLOW_STANDARD_MODEL"], "unrelated-host-model")
+            self.assertEqual(os.environ["DEEPSEEK_STANDARD_MODEL"], "unrelated-host-model")
 
     def test_final_output_redacts_secret_misconfigured_as_model(self):
         fixture = self.fixture()
         env = fixture["services"]["hpagent"]["environment"]
-        env["SILICONFLOW_STANDARD_MODEL"] = env["SILICONFLOW_API_KEY"]
+        env["DEEPSEEK_STANDARD_MODEL"] = env["DEEPSEEK_API_KEY"]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / ".env"
             path.write_text("MINIMAX_API_KEY='fixture-secret-not-for-output'\n")
@@ -98,7 +102,7 @@ class ModelMapTests(unittest.TestCase):
             result = SimpleNamespace(returncode=0, stdout=json.dumps(fixture), stderr="")
             with patch.object(model_map.subprocess, "run", return_value=result), contextlib.redirect_stdout(output):
                 self.assertEqual(model_map.main(["--env-file", str(path)]), 0)
-            self.assertNotIn(env["SILICONFLOW_API_KEY"], output.getvalue())
+            self.assertNotIn(env["DEEPSEEK_API_KEY"], output.getvalue())
             self.assertIn("[REDACTED]", output.getvalue())
 
     def test_redaction_happens_before_json_escaping(self):

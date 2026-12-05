@@ -1,7 +1,7 @@
 # 模型分工表：先在 .env 维护供应商凭据/模型目录，再在这里选用途。
 # 完整引用图与切换教程：docs/reference/model-routing.md
-# 当前选择：fast -> SiliconFlow 高速；chat -> SiliconFlow 标准；reasoning -> SiliconFlow 旗舰。
-# 三条文本链按维护者选择均使用enable_thinking=false；旧thinking块已移除，兼容性待真实验证。
+# 当前选择：fast -> SiliconFlow 高速；chat -> DeepSeek 标准；reasoning -> SiliconFlow 旗舰。
+# chat 关闭 DeepSeek 思考模式以支持 Agent 的必选工具调用。
 # 档位名称是供应商模型目录标签，不是账户 A/B/C 权益或 access_tier。
 # Research 和 HTML 成果目前共用 chat；reasoning 已注册，但无业务自动切换。
 # Hindsight 是独立服务，不读取本文件；模型与质量参数在 hindsight.yaml。
@@ -17,6 +17,10 @@ providers:
     api_key: "${SILICONFLOW_API_KEY}"
     api_format: openai
     # https://docs.siliconflow.cn/docs/api/chat-completions-post
+  deepseek:
+    base_url: "${DEEPSEEK_API_BASE_URL}"
+    api_key: "${DEEPSEEK_API_KEY}"
+    api_format: openai
 
 # 2. 用途路由。同一链多条记录表示按顺序回退；Beta 不自动增加备用供应商。
 # fast：记忆召回查询改写、上下文压缩/摘要、长工具结果摘要。
@@ -30,12 +34,13 @@ fast:
 
 # chat：Web/QQ 主对话、Agent 决策/最终回复、Research 报告、HTML 成果。
 chat:
-  - provider: siliconflow
-    model: "${SILICONFLOW_STANDARD_MODEL}"
+  - provider: deepseek
+    model: "${DEEPSEEK_STANDARD_MODEL}"
     max_tokens: 4096
     timeout: 30.0
     extra_body:
-      enable_thinking: false
+      thinking:
+        type: disabled
 
 # reasoning：可显式选择的推理链；复杂问题不会因此自动走该链。
 reasoning:

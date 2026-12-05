@@ -14,13 +14,13 @@
 | Web/QQ输出长度、等待预算 | `config/models.yaml` 的 chat 链 max_tokens / timeout | 旧 channel_overrides 仅兼容读取并告警，不进入正式 Agent 调用；专业能力可有独立预算 |
 | HTML成果读取超时 | `.env` 的 `ARTIFACT_MODEL_READ_TIMEOUT_SECONDS` | 不会因此自动选择旗舰模型 |
 
-在目标部署目录编辑私有环境和版本匹配的模型配置。开发目录与部署目录分别生效。
+在目标部署目录编辑私有环境和版本匹配的模型配置。开发目录与部署目录分别生效。下表记录仓库默认路由，Beta 使用这套模型配置。
 
 ## 实际用途对照
 
 | 环节 | 实际选择 | 当前供应商／模型变量 | 调用依据 |
 | --- | --- | --- | --- |
-| Web/QQ对话、Agent决策和最终回复 | chat | siliconflow / SILICONFLOW_STANDARD_MODEL | [BrainEngine](../../src/brain/engine.py) |
+| Web/QQ对话、Agent决策和最终回复 | chat | deepseek / DEEPSEEK_STANDARD_MODEL（Beta 配置为 deepseek-flash） | [BrainEngine](../../src/brain/engine.py) |
 | Research报告综合 | chat | 同上 | [报告合成](../../src/research_adapters/synthesis.py)；Worker未覆盖其默认selector |
 | HTML成果生成 | chat | 同上 | [成果生成](../../src/web_artifacts/generator.py)；不是单独的旗舰模型 |
 | 记忆召回查询改写 | fast | siliconflow / SILICONFLOW_HIGHSPEED_MODEL | [BrainEngine](../../src/brain/engine.py) |
@@ -40,7 +40,7 @@
 该值进入现有账号 entitlement 检查，不是供应商请求参数，也不改变账号自己的权限。
 新请求和重试检查当前访问资格，旧模型快照不回写；规则见[配置参考](configuration.md#模型配置)。
 
-当前三条文本链均已显式选用SiliconFlow对应目录变量，Embedding／Rerank也使用SiliconFlow。MiniMax目录仍可保留，Hindsight LLM按独立配置使用MiniMax。没有增加跨供应商回退。Provider 与模型的 extra_body 以模型配置覆盖合并，序列化时放请求顶层；禁止覆盖 model/messages/tools/stream/max_tokens 等保留字段。当前只校验结构及保留字段，未按模型能力验证每个原生参数，真实兼容性须独立请求验证。
+默认 chat 链使用 DeepSeek。fast、reasoning、Embedding 和 Rerank 使用 SiliconFlow，Hindsight LLM 按独立配置使用 MiniMax。各文本链各配置一个端点。Provider 与模型的 extra_body 以模型配置覆盖合并，序列化时放请求顶层；禁止覆盖 model/messages/tools/stream/max_tokens 等保留字段。当前只校验结构及保留字段，模型原生参数的兼容性须独立请求验证。DeepSeek 的 chat 条目设置 `thinking.type: disabled`，供 Agent 使用 `tool_choice: required`。[DeepSeek Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/)
 
 工具数量调整使用 `tool_rag.top_k`；`rerank.top_n` 已从标准配置删除，旧文件中的值不会控制
 真实重排请求。省略参数、旧模型包装格式及停用字段的兼容规则见[配置参考](configuration.md#配置来源缺省与兼容)。
@@ -63,13 +63,13 @@ Compose中，普通值可以用英文单引号；引用表达式用不加引号�
 
 hindsight.yaml 的 `service.llm.provider=openai` 表示 OpenAI 兼容适配器，不表示必须购买 OpenAI 模型。供应商模型ID、接口可达性、结构化输出支持及账号权限需要单独真实验收，静态检查不能证明这些成立。
 
-Hindsight引用MiniMax变量不代表它会跟随chat链切换。当前chat已经使用SiliconFlow，记忆 LLM 按 service.llm 使用 MiniMax；如需切换，应独立修改质量 YAML 并受控部署。
+Hindsight 的记忆 LLM 按独立的 `service.llm` 使用 MiniMax。切换记忆 LLM 时修改质量 YAML 并受控部署。
 
 已有 HINDSIGHT_API_LLM_* 环境覆盖仍优先；model-map 同时读取挂载的质量文件和 Compose 的显式环境，显示实际配置来源及 Retain/Consolidation 的继承关系。其输出是本地配置意图，不证明远端服务模型已切换，详见[配置](configuration.md#hindsight-110-质量参数)。
 
 ## 切换供应商示例
 
-当前chat已经选用SiliconFlow。若希望主对话、Research报告及HTML成果改回MiniMax标准目录，修改models.yaml：
+若要将主对话、Research 报告及 HTML 成果切换到 MiniMax 标准目录，可修改 `models.yaml` 的 chat 链：
 
 ```yaml
 chat:
