@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>对话焦点对照</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #d8d6d1;
+        font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <section id="dialogue-focus" aria-label="对话焦点的两种处理">
+      <div class="df-pair">
+        <article class="df-col">
+          <p class="df-name">现在</p>
+          <div class="df-page">
+            <div class="df-user df-user-now">你好</div>
+            <p class="df-answer">你好，有事再说，我来办。</p>
+            <div class="df-run df-run-now">
+              <div class="df-run-row">
+                <span class="df-stamp">RUN</span>
+                <span class="df-title">查看执行详情</span>
+                <span class="df-done-now">已完成</span>
+              </div>
+              <p class="df-meta">12/02 11:40　用时 5.6 秒</p>
+            </div>
+          </div>
+        </article>
+        <article class="df-col">
+          <p class="df-name">改后</p>
+          <div class="df-page">
+            <div class="df-user df-user-next">你好</div>
+            <p class="df-answer">你好，有事再说，我来办。</p>
+            <div class="df-run df-run-next">
+              <div class="df-run-row">
+                <span class="df-kind">RUN</span>
+                <span class="df-title">查看执行详情</span>
+                <span class="df-done-next">已完成</span>
+              </div>
+              <p class="df-meta">12/02 11:40　用时 5.6 秒</p>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <style>
+      #dialogue-focus { color: #111214; }
+      #dialogue-focus .df-pair {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 24px;
+      }
+      #dialogue-focus .df-name { margin: 0 0 8px; }
+      #dialogue-focus .df-page {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 20px 16px 18px;
+        background: #ecebe6;
+        border-radius: 8px;
+      }
+      #dialogue-focus .df-answer {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.7;
+        color: #111214;
+      }
+      #dialogue-focus .df-user-now {
+        padding: 14px 16px;
+        background: #111214;
+        color: #f2f0eb;
+        font-size: 15px;
+        line-height: 1.7;
+      }
+      #dialogue-focus .df-run-now {
+        background: #f6f5f2;
+        border: 1px solid #111214;
+      }
+      #dialogue-focus .df-run-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+        padding-right: 12px;
+      }
+      #dialogue-focus .df-stamp {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        align-self: stretch;
+        min-width: 64px;
+        background: #111214;
+        color: #f2f0eb;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+      }
+      #dialogue-focus .df-title {
+        font-size: 14px;
+        font-weight: 500;
+        color: #111214;
+      }
+      #dialogue-focus .df-done-now {
+        padding: 4px 8px;
+        background: #111214;
+        color: #f2f0eb;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      #dialogue-focus .df-meta {
+        margin: 0;
+        padding: 7px 12px;
+        border-top: 1px solid rgb(17 18 20 / 16%);
+        color: #66645f;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 11px;
+        letter-spacing: 0.04em;
+      }
+      #dialogue-focus .df-user-next {
+        padding: 14px 16px;
+        background: #f6f5f2;
+        color: #111214;
+        border: 1px solid rgb(17 18 20 / 16%);
+        border-radius: 12px;
+        font-size: 15px;
+        line-height: 1.7;
+      }
+      #dialogue-focus .df-run-next {
+        background: #f6f5f2;
+        border: 1px solid rgb(17 18 20 / 14%);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      #dialogue-focus .df-run-next .df-run-row { padding-left: 14px; }
+      #dialogue-focus .df-kind {
+        color: #a84400;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.12em;
+      }
+      #dialogue-focus .df-done-next {
+        color: #66645f;
+        font-size: 12px;
+        font-weight: 500;
+      }
+    </style>
+  </body>
+</html>
