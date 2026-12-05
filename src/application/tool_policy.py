@@ -1,6 +1,8 @@
 """Tool source configuration and role assignments for the Worker."""
 
+import re
 from functools import lru_cache
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Annotated, Literal, TypeVar
 
@@ -10,6 +12,7 @@ from memory.quality_config import MemoryConfigError, read_yaml
 
 ToolSource = Literal["native", "mcp", "skill"]
 ToolId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+DomainId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$", max_length=64)]
 NonEmpty = Annotated[str, Field(min_length=1)]
 PositiveSeconds = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 
@@ -50,10 +53,63 @@ class McpTool(ToolSwitch):
     idempotency_key_argument: NonEmpty | None = None
     hint: str | None = None
     enrich: str | None = None
+    domain: DomainId | None = None
+    capability: NonEmpty | None = None
+    intent_examples: tuple[NonEmpty, ...] = ()
+    depends_on: tuple[ToolId, ...] = ()
+
+
+MatchWeight = Annotated[float, Field(strict=True, gt=0, le=1, allow_inf_nan=False)]
+
+
+class McpKeyword(ToolConfigModel):
+    text: NonEmpty
+    weight: MatchWeight
+
+
+class McpKeywordPattern(ToolConfigModel):
+    pattern: NonEmpty
+    weight: MatchWeight
+
+    @model_validator(mode="after")
+    def validate_pattern(self):
+        try:
+            re.compile(self.pattern, re.IGNORECASE)
+        except re.error as exc:
+            raise ValueError("invalid MCP keyword regex") from exc
+        return self
+
+
+class McpDomain(ToolConfigModel):
+    name: NonEmpty
+    description: NonEmpty
+    keywords: tuple[NonEmpty | McpKeyword, ...] = ()
+    keyword_patterns: tuple[McpKeywordPattern, ...] = ()
+    examples: tuple[NonEmpty, ...] = ()
 
 
 class McpTools(ToolSwitch):
     tools: dict[ToolId, McpTool]
+    domains: dict[DomainId, McpDomain] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_routes(self):
+        graph = {}
+        for name, tool in self.tools.items():
+            if tool.domain is not None and tool.domain not in self.domains:
+                raise ValueError(f"{name}: unknown MCP domain {tool.domain}")
+            if tool.domain is not None and not tool.capability:
+                raise ValueError(f"{name}: a domain tool requires capability")
+            if len(set(tool.depends_on)) != len(tool.depends_on):
+                raise ValueError(f"{name}: duplicate depends_on entries")
+            if unknown := set(tool.depends_on) - self.tools.keys():
+                raise ValueError(f"{name}: unknown MCP dependencies {sorted(unknown)}")
+            graph[name] = tool.depends_on
+        try:
+            tuple(TopologicalSorter(graph).static_order())
+        except CycleError as exc:
+            raise ValueError("MCP depends_on cycle: " + " -> ".join(exc.args[1])) from None
+        return self
 
 
 class McpServer(ToolSwitch):
@@ -251,15 +307,19 @@ def load_tool_policy(config_dir: Path, *, servers_path: Path | None = None) -> T
     if unassigned := declared.keys() - assigned.keys():
         raise ToolPolicyError("rules.yaml 工具缺少归属组：" + ", ".join(sorted(unassigned)))
 
-    for name in harness:
+    for name, tool in mcp.tools.items():
+        exposure = rules.groups[assigned[name].group].exposure
+        if tool.depends_on and (exposure == "always" or exposure == "existing" and servers[tool.server].required):
+            raise ToolPolicyError(f"mcp.yaml: ALWAYS 工具 {name} 不能声明 depends_on")
+
+    work_only_capabilities = {entry.binding.tool_name for entry in capability_registrations()
+                              if "chat" not in entry.definition.allowed_surfaces}
+    for name in {DELEGATE_TOOL, RESPOND} | work_only_capabilities:
         if rules.groups[assigned[name].group].exposure != "always":
-            raise ToolPolicyError(f"rules.yaml: 根执行工具 {name} 的工具组只支持 always")
+            raise ToolPolicyError(f"rules.yaml: 协议工具 {name} 的工具组只支持 always")
     work_tools = {name for name, spec in NATIVE_ROUTING_SPECS.items() if spec.capability.startswith("work.")}
     forbidden = {
-        "main": {DELEGATE_TOOL} | {
-            entry.binding.tool_name for entry in capability_registrations()
-            if "chat" not in entry.definition.allowed_surfaces
-        },
+        "main": {DELEGATE_TOOL} | work_only_capabilities,
         "worker": work_tools | {RESPOND} | {
             entry.binding.tool_name for entry in capability_registrations()
             if "work" not in entry.definition.allowed_surfaces

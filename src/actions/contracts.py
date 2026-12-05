@@ -229,6 +229,7 @@ class ActionCapability(Protocol):
         execution_id: str,
         user_content: str,
         group_context_text: str = "",
+        main_manifests: list[dict[str, Any]] | None = None,
     ) -> ToolSelectionResult: ...
 
     def side_effect_class(self, resource_key: str, tool_name: str) -> str: ...

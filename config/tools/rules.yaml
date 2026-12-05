@@ -2,7 +2,7 @@
 groups:
   work_management:
     description: 接受、查询和控制持续委托，仅面向 Main。
-    exposure: always
+    exposure: semantic
     tools:
       - accept_work
       - list_works
@@ -18,36 +18,48 @@ groups:
       - list_run_candidates
       - select_run_candidate
   file_read:
-    description: 读取和分析当前 Run 的文件；仍检查当前文件范围。
+    description: 阅读当前 Run 的文本、文档、表格或演示稿。
     exposure: existing
     tools:
       - read_file
-      - inspect_pdf
       - read_pdf_pages
+      - read_docx_paragraphs
+      - read_sheet_range
+      - read_slide
+  file_analysis:
+    description: 检查文件结构、提取表格和分析文件内容。
+    exposure: existing
+    tools:
+      - inspect_pdf
       - extract_pdf_tables
       - inspect_docx
-      - read_docx_paragraphs
       - extract_docx_tables
       - inspect_workbook
-      - read_sheet_range
       - inspect_presentation
-      - read_slide
       - inspect_file
       - search_file
       - count_matches
       - text_stats
-  file_write:
-    description: 创建、修改和转换当前 Run 的文件，不代表长期保存。
+  file_generate:
+    description: 创建本轮文件输出。
     exposure: existing
     tools:
       - create_docx
       - create_workbook
       - create_presentation
-      - convert_file_to_pdf
+  file_modify:
+    description: 修改当前 Run 获准使用的文件版本。
+    exposure: existing
+    tools:
       - replace_docx_text
       - append_docx_section
       - write_sheet_range
       - replace_slide
+  file_convert:
+    description: 将支持的 Office 文件转换为 PDF。
+    exposure: existing
+    tools:
+      - convert_file_to_pdf
   code_read:
     description: 读取可选代码工作区，不用于寻找上传文件。
     exposure: existing
@@ -122,18 +134,18 @@ groups:
       - skill__pdf_processing
   web:
     description: 根执行的轻量联网搜索和读取，不可授予只读子 agent。
-    exposure: always
+    exposure: semantic
     tools:
       - web_search
       - web_fetch
   research:
     description: 专业研究能力，需服务可用；子能力不继承父上下文。
-    exposure: always
+    exposure: semantic
     tools:
       - capability__research__v1
   html:
     description: HTML 生成能力，需显式传递来源与展示要求。
-    exposure: always
+    exposure: semantic
     tools:
       - capability__html__v1
   text:
@@ -143,7 +155,7 @@ groups:
       - capability__text__v1
   results:
     description: 根执行的成果采用、长期保存与证据登记；仍检查真实授权和持久事实。
-    exposure: always
+    exposure: semantic
     tools:
       - result__adopt
       - result__save
@@ -166,10 +178,10 @@ roles:
       - main_response
       - file_discovery
       - file_read
-      - file_write
-      - code_read
-      - code_write
-      - shell
+      - file_analysis
+      - file_generate
+      - file_modify
+      - file_convert
       - mcp
       - skills
       - web
@@ -182,7 +194,10 @@ roles:
     groups:
       - file_discovery
       - file_read
-      - file_write
+      - file_analysis
+      - file_generate
+      - file_modify
+      - file_convert
       - code_read
       - code_write
       - shell
@@ -200,6 +215,7 @@ roles:
     groups:
       - file_discovery
       - file_read
+      - file_analysis
       - code_read
       - mcp
       - skills

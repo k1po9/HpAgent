@@ -1,109 +1,202 @@
 # MCP 工具白名单。逐项审核后开启；连接见 ../mcp/servers.yaml。
 enabled: true
+domains:
+  transport.rail:
+    name: 铁路出行
+    description: 通过铁路 12306 查询高铁、动车和火车的班次、余票、中转及车站信息。
+    keywords: ["12306", 高铁, 动车, 火车, 铁路, 车次, {text: 余票, weight: 0.9}, {text: 经停站, weight: 0.85}]
+    keyword_patterns:
+      - pattern: '(?<!不)(?<!别)(?<!不用)(?<!不要)(?<!无需)(?<!不需要)(?:查|看|买|订|有没有|有无)[^，。！？；,.!?;]{0,24}(?:高铁|动车|火车|铁路|列车)|(?:高铁|动车|火车|铁路|列车)(?:(?!不需|不用|不要|无需|[，。！？；,.!?;]).){0,12}(?:车票|余票|班次|换乘|中转)'
+        weight: 1.0
+    examples: [查北京到上海的直达高铁票, 查询中转换乘火车票, 查询某趟列车的经停站]
+  maps.routes:
+    name: 地图路线
+    description: 用高德地图规划城市里的驾车、步行、骑行、公交地铁路线，计算地点之间的距离。
+    keywords: [{text: 导航, weight: 0.85}, 驾车, 开车, 步行, 骑行, 公交, 地铁, 高德路线, 高德地图路线, {text: 路线规划, weight: 0.85}]
+    keyword_patterns:
+      - pattern: '(?:查|规划|怎么|如何).{0,24}(?:路线|驾车|开车|步行|骑行|公交|地铁)|(?:驾车|开车|步行|骑行|地铁|公交).{0,12}(?:怎么走|路线|怎么去)'
+        weight: 1.0
+    examples: [用高德查从西湖到杭州东站怎么开车, 查两个景点之间的步行路线]
+  maps.places:
+    name: 地图地点
+    description: 查询地理坐标、街道地址以及地图上的地点、周边商户和设施。
+    keywords: [{text: 地理编码, weight: 0.95}, 经纬度, 坐标, 周边, 附近, POI, {text: 地址查询, weight: 0.9}, 地点搜索]
+    keyword_patterns:
+      - pattern: '(?:查|搜索|找|有没有).{0,12}(?:地址|经纬度|附近|周边)|(?:地址|经纬度).{0,12}(?:怎么转|转换|解析)'
+        weight: 1.0
+    examples: [查我附近的停车场, 把这个地址转成坐标]
+  maps.weather:
+    name: 城市天气
+    description: 通过高德按城市查询天气、温度和未来预报。
+    keywords: [天气, 气温, {text: 天气预报, weight: 0.8}, 下雨, 降雨]
+    keyword_patterns:
+      - pattern: '(?:查|看|会不会)[^，。！？；,.!?;]{0,16}(?:天气|气温|下雨|降雨)|(?:天气|气温)[^，。！？；,.!?;]{0,10}(?:怎么样|如何|多少)'
+        weight: 1.0
+    examples: [查明天广州的天气, 上海这几天会下雨吗]
+  news.trending:
+    name: 新闻热榜
+    description: 查询新闻资讯及微博、知乎、B站等平台的实时热搜热榜。
+    keywords: [新闻, {text: 热榜, weight: 0.8}, {text: 热搜, weight: 0.8}, 热点资讯, trending]
+    keyword_patterns:
+      - pattern: '(?:查|看|搜)[^，。！？；,.!?;]{0,16}(?:新闻|热搜|热榜|资讯)|(?:新闻|热搜|热榜|资讯)[^，。！？；,.!?;]{0,10}(?:有哪些|是什么)'
+        weight: 1.0
+    examples: [查今天的新闻热榜, 看微博实时热搜]
+  food.recipes:
+    name: 菜谱
+    description: 查询菜谱、烹饪做法、食材和菜单推荐。
+    keywords: [菜谱, 食谱, 做菜, 烹饪, 做法, {text: 吃什么, weight: 0.85}]
+    keyword_patterns:
+      - pattern: '(?:查|找|推荐|怎么|如何).{0,18}(?:做菜|菜谱|烹饪|食谱|做法)'
+        weight: 1.0
+    examples: [给我推荐一道用鸡蛋做的菜, 查一道家常菜的做法]
+  calendar.traditional:
+    name: 传统历法
+    description: 查询农历、黄历、节气和八字相关信息。
+    keywords: [农历, 黄历, {text: 节气, weight: 0.6}, 八字, 生辰]
+    keyword_patterns:
+      - pattern: '(?:查|算|看|推算).{0,16}(?:农历|黄历|节气|八字|生辰)'
+        weight: 1.0
+    examples: [查询最近一个节气, 查某天的黄历]
 tools:
   mcp__real_time_news__weibo_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: weibo_news
     side_effect_class: read_only
     hint: （正在查看微博热搜 📰）
   mcp__real_time_news__baidu_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: baidu_news
     side_effect_class: read_only
     hint: （正在查看百度热榜 📰）
   mcp__real_time_news__zhihu_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: zhihu_news
     side_effect_class: read_only
     hint: （正在查看知乎热榜 📰）
   mcp__real_time_news__toutiao_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: toutiao_news
     side_effect_class: read_only
     hint: （正在查看今日头条热榜 📰）
   mcp__real_time_news__36ke_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: 36ke_news
     side_effect_class: read_only
     hint: （正在查看36氪热榜 📰）
   mcp__real_time_news__tx_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: tx_news
     side_effect_class: read_only
     hint: （正在查看腾讯新闻热榜 📰）
   mcp__real_time_news__bli_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: bli_news
     side_effect_class: read_only
     hint: （正在查看B站热榜 📰）
   mcp__real_time_news__sougou_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: sougou_news
     side_effect_class: read_only
     hint: （正在查看搜狗热榜 📰）
   mcp__real_time_news__sougou_a_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: sougou_a_news
     side_effect_class: read_only
     hint: （正在查看搜狗热榜A 📰）
   mcp__real_time_news__pengpai_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: pengpai_news
     side_effect_class: read_only
     hint: （正在查看澎湃新闻热榜 📰）
   mcp__real_time_news__hupu_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: hupu_news
     side_effect_class: read_only
     hint: （正在查看虎扑步行街热榜 📰）
   mcp__real_time_news__hupu_a_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: hupu_a_news
     side_effect_class: read_only
     hint: （正在查看虎扑步行街热榜A 📰）
   mcp__real_time_news__douyin_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: douyin_news
     side_effect_class: read_only
     hint: （正在查看抖音热榜 📰）
   mcp__real_time_news__it_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: it_news
     side_effect_class: read_only
     hint: （正在查看IT资讯热榜 📰）
   mcp__real_time_news__huxiu_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: huxiu_news
     side_effect_class: read_only
     hint: （正在查看虎嗅热榜 📰）
   mcp__real_time_news__baidu_tieba_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: baidu_tieba_news
     side_effect_class: read_only
     hint: （正在查看百度贴吧热榜 📰）
   mcp__real_time_news__xitu_news:
+    domain: news.trending
+    capability: 查询指定资讯平台的实时新闻或热榜
     enabled: true
     server: real-time_news
     remote_name: xitu_news
     side_effect_class: read_only
     hint: （正在查看稀土掘金热榜 📰）
   mcp__amap_maps__maps_regeocode:
+    domain: maps.places
+    capability: 用经纬度解析地址
     enabled: true
     server: amap-maps
     remote_name: maps_regeocode
@@ -111,6 +204,8 @@ tools:
     hint: （正在查坐标对应的地址 📍）
     enrich: ' 用于从高德坐标反查地址。'
   mcp__amap_maps__maps_geo:
+    domain: maps.places
+    capability: 将街道地址解析为地理坐标
     enabled: true
     server: amap-maps
     remote_name: maps_geo
@@ -118,72 +213,108 @@ tools:
     hint: （展开地图看了看 🗺️）
     enrich: ' 用于从地址或地标查询坐标。'
   mcp__amap_maps__maps_ip_location:
+    domain: maps.places
+    capability: 查询 IP 对应的地理位置
     enabled: true
     server: amap-maps
     remote_name: maps_ip_location
     side_effect_class: read_only
     hint: （查了查 IP 在哪 📍）
   mcp__amap_maps__maps_weather:
+    domain: maps.weather
+    capability: 按城市查询天气实况和预报
     enabled: true
     server: amap-maps
     remote_name: maps_weather
     side_effect_class: read_only
     hint: （正在查询当地天气 ⛅）
   mcp__amap_maps__maps_search_detail:
+    domain: maps.places
+    capability: 按高德地点 ID 查询地点详情
     enabled: true
     server: amap-maps
     remote_name: maps_search_detail
     side_effect_class: read_only
     hint: （正在查看地图详情 🏠）
   mcp__amap_maps__maps_bicycling:
+    domain: maps.routes
+    capability: 规划骑行路线
+    intent_examples: [规划骑自行车的路线, 从这里骑行到目的地]
+    depends_on: [mcp__amap_maps__maps_geo]
     enabled: true
     server: amap-maps
     remote_name: maps_bicycling
     side_effect_class: read_only
     hint: （正在规划骑行路线 🚲）
   mcp__amap_maps__maps_direction_walking:
+    domain: maps.routes
+    capability: 规划步行路线
+    intent_examples: [查询步行路线, 从这里走到目的地]
+    depends_on: [mcp__amap_maps__maps_geo]
     enabled: true
     server: amap-maps
     remote_name: maps_direction_walking
     side_effect_class: read_only
     hint: （正在规划步行路线 🚶）
   mcp__amap_maps__maps_direction_driving:
+    domain: maps.routes
+    capability: 规划驾车、自驾路线
+    intent_examples: [用高德查两地之间的驾车路线, 看从这里开车怎么走]
+    depends_on: [mcp__amap_maps__maps_geo]
     enabled: true
     server: amap-maps
     remote_name: maps_direction_driving
     side_effect_class: read_only
     hint: （正在规划驾车路线 🚗）
   mcp__amap_maps__maps_direction_transit_integrated:
+    domain: maps.routes
+    capability: 规划公交地铁等公共交通路线
+    intent_examples: [查询公交或地铁路线, 坐公共交通怎么去]
+    depends_on: [mcp__amap_maps__maps_geo]
     enabled: true
     server: amap-maps
     remote_name: maps_direction_transit_integrated
     side_effect_class: read_only
     hint: （正在规划公共交通路线 🚇）
   mcp__amap_maps__maps_distance:
+    domain: maps.routes
+    capability: 计算两地间距离
+    intent_examples: [查两地相距多远]
+    depends_on: [mcp__amap_maps__maps_geo]
     enabled: true
     server: amap-maps
     remote_name: maps_distance
     side_effect_class: read_only
     hint: （正在测量路线距离 📏）
   mcp__amap_maps__maps_text_search:
+    domain: maps.places
+    capability: 按关键词搜索地图地点和设施
     enabled: true
     server: amap-maps
     remote_name: maps_text_search
     side_effect_class: read_only
     hint: （在地图上搜了一下 📝）
   mcp__amap_maps__maps_around_search:
+    domain: maps.places
+    capability: 搜索指定位置周边地点
     enabled: true
     server: amap-maps
     remote_name: maps_around_search
     side_effect_class: read_only
     hint: （在地图周围找了找 🔍）
   mcp__12306__get_current_date:
+    domain: transport.rail
+    capability: 取得 12306 上海时区的当前日期，供相对出发日期换算
+    intent_examples: [确认今天的日期]
     enabled: true
     server: 12306-mcp
     remote_name: get-current-date
     side_effect_class: read_only
     hint: （正在确认北京时间的日期 📅）
   mcp__12306__get_stations_code_in_city:
+    domain: transport.rail
+    capability: 列出一个城市的全部铁路车站及站码
+    intent_examples: [列出北京市所有火车站]
     enabled: true
     server: 12306-mcp
     remote_name: get-stations-code-in-city
@@ -191,6 +322,9 @@ tools:
     hint: （正在查城市里的火车站 🚉）
     enrich: ' 要列出城市内所有火车站时使用。'
   mcp__12306__get_station_code_of_citys:
+    domain: transport.rail
+    capability: 用城市名称查询城市级铁路站码
+    intent_examples: [查询北京和上海的城市站码]
     enabled: true
     server: 12306-mcp
     remote_name: get-station-code-of-citys
@@ -198,6 +332,9 @@ tools:
     hint: （正在查城市的车站代码 🏙️）
     enrich: ' 要获取用于城市级查票的车站代码时使用。'
   mcp__12306__get_station_code_by_names:
+    domain: transport.rail
+    capability: 将具体火车站名解析为站码
+    intent_examples: [从北京南和上海虹桥的站名查站码]
     enabled: true
     server: 12306-mcp
     remote_name: get-station-code-by-names
@@ -205,12 +342,19 @@ tools:
     hint: （正在查火车站三字码 🚉）
     enrich: ' 已知具体车站名称时用它查询车站代码。'
   mcp__12306__get_station_by_telecode:
+    domain: transport.rail
+    capability: 按铁路三字站码查询车站资料
+    intent_examples: [根据三字站码查询车站信息]
     enabled: true
     server: 12306-mcp
     remote_name: get-station-by-telecode
     side_effect_class: read_only
     hint: （正在查看车站详情 🚉）
   mcp__12306__get_tickets:
+    domain: transport.rail
+    capability: 查询两地之间不经中转的直达高铁动车班次、车票和实时余票
+    intent_examples: [查北京到上海的直达高铁票, 看上海虹桥到杭州东还有哪些高铁余票, 只要直达不用换乘]
+    depends_on: [mcp__12306__get_station_code_by_names, mcp__12306__get_current_date]
     enabled: true
     server: 12306-mcp
     remote_name: get-tickets
@@ -218,6 +362,10 @@ tools:
     hint: （正在刷火车票 🚄）
     enrich: ' 用于查询火车票余票和班次。'
   mcp__12306__get_interline_tickets:
+    domain: transport.rail
+    capability: 按明确的中转、换乘、联程需求查询需要换乘的火车票组合
+    intent_examples: [接受中转换乘的高铁票, 直达没票时查中转方案, 查两段联程火车票]
+    depends_on: [mcp__12306__get_station_code_by_names, mcp__12306__get_current_date]
     enabled: true
     server: 12306-mcp
     remote_name: get-interline-tickets
@@ -225,54 +373,74 @@ tools:
     hint: （正在计算中转路线 🔄）
     enrich: ' 用于查询中转火车票方案。'
   mcp__12306__get_train_route_stations:
+    domain: transport.rail
+    capability: 按已知列车车次查询经停站与到发时间
+    intent_examples: [G1033 经过哪些站]
+    depends_on: [mcp__12306__get_current_date]
     enabled: true
     server: 12306-mcp
     remote_name: get-train-route-stations
     side_effect_class: read_only
     hint: （正在查询列车经停站 🚆）
   mcp__howtocook__mcp_howtocook_getAllRecipes:
+    domain: food.recipes
+    capability: 查询菜谱、做法和食材相关信息
     enabled: true
     server: howtocook-mcp
     remote_name: mcp_howtocook_getAllRecipes
     side_effect_class: read_only
     hint: （正在翻阅菜谱大全 📚）
   mcp__howtocook__mcp_howtocook_getRecipesByCategory:
+    domain: food.recipes
+    capability: 查询菜谱、做法和食材相关信息
     enabled: true
     server: howtocook-mcp
     remote_name: mcp_howtocook_getRecipesByCategory
     side_effect_class: read_only
     hint: （正在按分类找菜谱 🍲）
   mcp__howtocook__mcp_howtocook_recommendMeals:
+    domain: food.recipes
+    capability: 查询菜谱、做法和食材相关信息
     enabled: true
     server: howtocook-mcp
     remote_name: mcp_howtocook_recommendMeals
     side_effect_class: read_only
     hint: （正在搭配一周的菜单 🥗）
   mcp__howtocook__mcp_howtocook_whatToEat:
+    domain: food.recipes
+    capability: 查询菜谱、做法和食材相关信息
     enabled: true
     server: howtocook-mcp
     remote_name: mcp_howtocook_whatToEat
     side_effect_class: read_only
     hint: （正在翻菜谱 🍳）
   mcp__howtocook__mcp_howtocook_getRecipeById:
+    domain: food.recipes
+    capability: 查询菜谱、做法和食材相关信息
     enabled: true
     server: howtocook-mcp
     remote_name: mcp_howtocook_getRecipeById
     side_effect_class: read_only
     hint: （正在查看食材和做法 🥘）
   mcp__bazisuanming__getBaziDetail:
+    domain: calendar.traditional
+    capability: 查询八字、农历与节气等传统历法信息
     enabled: true
     server: bazisuanming
     remote_name: getBaziDetail
     side_effect_class: read_only
     hint: （正在排盘推演八字 ☯️）
   mcp__bazisuanming__getSolarTimes:
+    domain: calendar.traditional
+    capability: 查询八字、农历与节气等传统历法信息
     enabled: true
     server: bazisuanming
     remote_name: getSolarTimes
     side_effect_class: read_only
     hint: （正在按八字反查公历时间 📅）
   mcp__bazisuanming__getChineseCalendar:
+    domain: calendar.traditional
+    capability: 查询八字、农历与节气等传统历法信息
     enabled: true
     server: bazisuanming
     remote_name: getChineseCalendar

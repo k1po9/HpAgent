@@ -49,7 +49,7 @@ def test_default_roles_preserve_coordinator_boundaries():
     lambda cfg: cfg["rules"].update(typo=True),
     lambda cfg: cfg["rules"]["roles"]["worker"]["groups"].append("typo"),
     lambda cfg: cfg["native"]["tools"].update(typo={"enabled": True}),
-    lambda cfg: cfg["rules"]["groups"]["web"].update(exposure="semantic"),
+    lambda cfg: cfg["rules"]["groups"]["main_response"].update(exposure="semantic"),
     lambda cfg: cfg["rules"]["groups"]["mcp"]["tools"].append("read_file"),
     lambda cfg: cfg["rules"]["groups"]["code_read"]["tools"].append("fs_read"),
     lambda cfg: cfg["rules"]["groups"]["code_read"]["tools"].append("missing_tool"),
@@ -100,11 +100,11 @@ def test_unknown_execution_role_is_denied():
 async def test_removing_group_prevents_selection_and_execution(configuration, tmp_path, monkeypatch):
     from sandbox import sandbox_manager
 
-    configuration["rules"]["roles"]["main"]["groups"].remove("code_write")
+    configuration["rules"]["roles"]["worker"]["groups"].remove("code_write")
     policy = load(configuration, tmp_path)
     monkeypatch.setattr(sandbox_manager, "tool_policy", lambda: policy)
     manager = SandboxManager(nsjail_enabled=False)
-    sandbox_id = manager.create_execution_sandbox("resource", str(tmp_path), session_context={"source_kind": "chat"})
+    sandbox_id = manager.create_execution_sandbox("resource", str(tmp_path), session_context={"source_kind": "work"})
     try:
         sandbox = manager.get_sandbox_for_execution("resource")
         selection = await sandbox.select_tools("write a file", top_k=12)
@@ -146,7 +146,7 @@ async def test_disabled_tools_are_absent_from_catalog_and_execution(configuratio
         selected = await sandbox.select_tools("", top_k=12)
         assert {"fs_read", "fs_write"}.isdisjoint(registered)
         assert {"fs_read", "fs_write"}.isdisjoint(selected.audit["tools"])
-        assert "Glob" in registered
+        assert ("Glob" in registered) == (source != "chat")
         result, _ = await sandbox.execute("fs_write", {"path": "denied.txt", "content": "denied"})
         assert not result.success
         assert not (tmp_path / "denied.txt").exists()
@@ -195,7 +195,6 @@ def test_generated_matrix_tracks_policy_and_runtime_conditions(configuration, tm
     from application import tool_policy as policy_module
 
     configuration["native"]["tools"]["web_search"]["enabled"] = False
-    configuration["rules"]["roles"]["main"]["groups"].remove("code_write")
     policy = load(configuration, tmp_path)
     monkeypatch.setattr(policy_module, "tool_policy", lambda: policy)
     script = Path(__file__).resolve().parents[1] / "scripts" / "check" / "tool-permission-matrix.py"

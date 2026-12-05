@@ -1,6 +1,7 @@
 """Ordinary tool registration owns metadata independently of sandbox wiring."""
 
 from contextlib import AsyncExitStack
+from uuid import uuid4
 
 import pytest
 from langchain_core.tools import StructuredTool
@@ -11,6 +12,7 @@ from sandbox.tools.local import LOCAL_TOOL_FACTORIES
 from sandbox.tools.registry import ToolRegistry
 from sandbox.tools.routing.models import ToolRoutingSpec
 from sandbox.tools.types import ToolResult
+from workspace.file_scope import RunFileScope
 
 
 @pytest.fixture
@@ -325,6 +327,75 @@ class FakeMcpSession:
         self.is_connected = False
 
 
+@pytest.mark.parametrize("files_enabled", [False, True])
+async def test_web_tool_sources_register_independently(resource_stack, tmp_path, monkeypatch, files_enabled):
+    from actions.runtime import ActionRuntime
+    from bootstrap.worker_dependencies import setup_tools
+    from orchestration.config import AppConfig
+    from sandbox.sandbox_manager import SandboxManager
+
+    configured = default_config()
+    configured["mcp"]["enabled"] = True
+    configured["servers"]["servers"]["example"] = {"enabled": True, "url": "https://example.invalid"}
+    declare_mcp(configured, "mcp__example__lookup", side_effect_class="read_only")
+    declare_mcp(configured, "mcp__example__disabled", remote="disabled", enabled=False)
+    configured["skills"].update(enabled=True, root=".")
+    (tmp_path / "guidance.yaml").write_text(
+        "name: guidance\ntype: instruction\ndescription: Advice\nbody: Read first", encoding="utf-8"
+    )
+    declare_skill(configured, "skill__guidance", "guidance.yaml")
+    declare_skill(configured, "skill__disabled", "disabled.yaml", enabled=False)
+    for name in ("fs_write", "inspect_file"):
+        configured["native"]["tools"][name]["enabled"] = False
+    for group in ("mcp", "skills"):
+        configured["rules"]["roles"]["worker"]["groups"].remove(group)
+    install_policy(tmp_path, monkeypatch, configured)
+
+    async def connect(self, name, cfg):
+        return FakeMcpSession(name, ["lookup", "disabled"])
+
+    monkeypatch.setattr(MCPToolManager, "_connect_one", connect)
+    config = AppConfig()
+    config.models.tool_rag.enabled = False
+    mcp, skills, retriever = await setup_tools(config, resource_stack=resource_stack)
+    manager = SandboxManager(
+        mcp_manager=mcp, skill_definitions=skills, retriever=retriever,
+        native_tools_enabled=True, file_tools_enabled=files_enabled, nsjail_enabled=False,
+    )
+    runtime = ActionRuntime(sandbox_manager=manager)
+    sources = {"fs_read": "native", "mcp__example__lookup": "mcp", "skill__guidance": "skill"}
+    disabled = {"fs_write", "inspect_file", "mcp__example__disabled", "skill__disabled", "Bash"}
+    if files_enabled:
+        sources["list_run_candidates"] = "native"
+    else:
+        disabled.add("list_run_candidates")
+
+    try:
+        for source_kind in ("chat", "work"):
+            resource_key = f"{source_kind}:lease"
+            if files_enabled:
+                scope = RunFileScope(uuid4(), tmp_path / "inputs", tmp_path, tmp_path / "outputs", ())
+                manager.bind_run_file_scope(resource_key, resource_key, scope)
+            manager.create_execution_sandbox(
+                resource_key, str(tmp_path), session_context={"source_kind": source_kind, "channel_type": "web"},
+            )
+            sandbox = manager.get_sandbox_for_execution(resource_key)
+            selection = await runtime.select_tools(
+                resource_key=resource_key, execution_id=source_kind, user_content="lookup and read",
+            )
+            names = [schema["function"]["name"] for schema in selection.tool_schemas]
+            unauthorized = {"mcp__example__lookup", "skill__guidance"} if source_kind == "work" else {"fs_read"}
+            for name, category in sources.items():
+                assert sandbox.get_tool_category(name) == (None if name in unauthorized else category)
+            assert sources.keys() - unauthorized <= set(names)
+            assert len(names) == len(set(names))
+            for name in disabled | unauthorized:
+                assert sandbox.get_tool_category(name) is None
+                assert name not in names
+    finally:
+        manager.close()
+
+
 async def test_mcp_allowlist_namespaces_execution_and_checks_live_connection(resource_stack, tmp_path, monkeypatch):
     from bootstrap.worker_dependencies import build_tool_catalog, setup_tools
     from orchestration.config import AppConfig
@@ -347,10 +418,10 @@ async def test_mcp_allowlist_namespaces_execution_and_checks_live_connection(res
     # Native and MCP membership can be authorized together via one Rules group.
     groups = configured["rules"]["groups"]
     groups["mcp"]["tools"].remove("mcp__first__lookup")
-    groups["code_read"]["tools"].append("mcp__first__lookup")
+    groups["file_read"]["tools"].append("mcp__first__lookup")
     configured["rules"]["roles"]["main"]["groups"].remove("mcp")
     policy = install_policy(tmp_path, monkeypatch, configured)
-    assert policy.allows("main", "fs_read") and policy.allows("main", "mcp__first__lookup")
+    assert policy.allows("main", "read_file") and policy.allows("main", "mcp__first__lookup")
     assert not policy.allows("main", "mcp__second__lookup")
 
     sessions = {name: FakeMcpSession(name, ["lookup", "remote_off", "surprise"]) for name in ("first", "second")}

@@ -817,7 +817,7 @@ async def test_tool_selection_failure_blocks_model_dispatch(tmp_path, failure_ki
     original = request()
     item = ModelDecisionInput(**{key: value for key, value in vars(original).items()
                                 if key != 'tool_call'})
-    item = replace(item, objective='select tools for this request')
+    item = replace(item, source=RunSource('work', str(uuid4())), objective='select tools for this request')
     manager = SandboxManager(nsjail_enabled=False, retriever=BrokenRetriever())
     native = ActionRuntime(sandbox_manager=manager)
     bindings = ChatExecutionBindings()
@@ -856,17 +856,8 @@ async def test_manifest_preserves_main_delegation_boundaries_and_audit(tmp_path,
     from brain.contracts import BrainDecision
     from sandbox.sandbox_manager import SandboxManager
 
-    install_execution_uow(monkeypatch, role=execution_role, tool_names=('fs_read', 'fs_write'))
-    if source == 'chat':
-        from persistence.uow import UnitOfWork
-
-        class MainUow(UnitOfWork):
-            def execute(self, sql, params):
-                result = super().execute(sql, params)
-                if 'SELECT input_snapshot FROM runs' in sql:
-                    return SimpleNamespace(fetchone=lambda: {'input_snapshot': {'main_protocol': 'tool_first_v1'}})
-                return result
-        monkeypatch.setattr('persistence.uow.UnitOfWork', MainUow)
+    install_execution_uow(monkeypatch, role=execution_role, tool_names=('fs_read', 'fs_write'),
+                          main_protocol='tool_first_v1' if source == 'chat' else None)
 
     class Down:
         async def retrieve(self, *args, **kwargs):
@@ -920,7 +911,8 @@ async def test_manifest_preserves_main_delegation_boundaries_and_audit(tmp_path,
             return
         await durable.model_decision(item)
         audit = next(r for r in caplog.records if getattr(r, 'event', '') == 'tool_manifest_selected')
-        assert audit.status == selection_status
+        expected_status = 'no_eligible_tools' if source == 'chat' else selection_status
+        assert audit.status == expected_status
         assert audit.ordinary_candidate_count <= 2
         assert audit.manifest_tool_count == len(brain.manifest)
         if execution_role == 'subagent':
@@ -928,20 +920,115 @@ async def test_manifest_preserves_main_delegation_boundaries_and_audit(tmp_path,
             assert brain.availability['delegatable_tools'] == []
         else:
             assert audit.manifest_tool_count > audit.ordinary_candidate_count
-            assert ('web_search' in brain.manifest) is not disabled
-            assert ('result__save' in brain.manifest) is not disabled
-            assert ('capability__research__v1' in brain.manifest) is not disabled
             if source == 'chat':
-                assert 'respond_directly' in brain.manifest
-                assert 'delegate_work' not in brain.manifest
+                assert brain.manifest == ['respond_directly']
             else:
+                assert ('web_search' in brain.manifest) is not disabled
+                assert ('result__save' in brain.manifest) is not disabled
+                assert ('capability__research__v1' in brain.manifest) is not disabled
                 assert ('delegate_work' in brain.manifest) is not disabled
                 assert 'respond_directly' not in brain.manifest
                 assert 'fs_write' not in brain.availability['delegatable_tools']
-        if selection_status == 'degraded':
+        if expected_status == 'degraded':
             assert audit.reasons[0]['code'] == 'tool_retrieval_dependency_unavailable'
         else:
             assert audit.reasons == []
+    finally:
+        manager.close()
+
+
+@pytest.mark.parametrize(("query", "attachment", "expected"), [
+    ("你好，聊聊天", None, []),
+    ("创建一个每天汇报天气的持续任务", None, ["accept_work"]),
+    ("每天给我推送一份天气简报", None, ["accept_work"]),
+    ("列出我的任务", None, ["list_works"]),
+    ("查看任务 11111111-2222-3333-4444-555555555555 的详情", None, ["get_work"]),
+    ("暂停天气简报任务", None, ["list_works", "get_work", "control_work"]),
+    ("总结上传的PDF", "report.pdf", ["inspect_pdf", "read_pdf_pages"]),
+    ("从这个 PDF 提取表格", "report.pdf", ["inspect_pdf", "read_pdf_pages", "extract_pdf_tables"]),
+    ("分析附件里的Excel", "sales.xlsx", ["inspect_workbook", "read_sheet_range"]),
+    ("生成一份Word报告", None, ["create_docx"]),
+    ("把附件中的Word文字改成新标题", "report.docx", ["replace_docx_text"]),
+    ("把这份 Word 转成 PDF", "report.docx", ["convert_file_to_pdf"]),
+    ("使用上次的报告并总结", None, ["list_run_candidates", "select_run_candidate"]),
+    ("联网搜索最新的行业动态", None, ["web_search"]),
+    ("联网搜索行业动态，并核实原文", None, ["web_search", "web_fetch"]),
+    ("读一下 https://example.invalid/report 并总结", None, ["web_fetch"]),
+    ("深度调研并分析电动汽车市场，输出研究报告", None, ["capability__research__v1"]),
+    ("生成一份HTML仪表盘", None, ["capability__html__v1"]),
+    ("保存研究成果到工作区", None, ["result__save"]),
+    ("采用上次执行的成果", None, ["result__adopt"]),
+    ("为这个成果登记验收证据", None, ["result__evidence"]),
+    ("运行 Bash 来查看代码", None, []),
+])
+async def test_main_intent_tools_in_serialized_model_payload(tmp_path, monkeypatch, query, attachment, expected):
+    from uuid import UUID
+
+    from agent_activities.composition import compose_capabilities
+    from agent_workflows.contracts import ModelDecisionInput
+    from brain.contracts import BrainDecision
+    from resources.model_client import ModelClient
+    from sandbox.sandbox_manager import SandboxManager
+    from workspace.file_scope import RunFileInput, RunFileScope
+
+    install_execution_uow(monkeypatch, main_protocol="tool_first_v1")
+
+    class ModelStore(Store):
+        def begin_operation(self, *args):
+            return None
+
+        def load_messages(self, transcript_id):
+            return [{"role": "user", "content": query}], 1
+
+    class RecordingBrain:
+        payload = None
+
+        async def generate_chat_decision(self, *, messages, tools):
+            client = ModelClient({"base_url": "https://example.invalid/v1", "api_key": "",
+                                  "model": "offline", "api_format": "openai"})
+            self.payload = client.prepare_request(messages, tools).body()
+            return BrainDecision("", [], "stop", {})
+
+    item = ModelDecisionInput(**{key: value for key, value in vars(request()).items() if key != "tool_call"})
+    bindings = ChatExecutionBindings()
+    resource_key = bindings.resource_key(item)
+    manager = SandboxManager(
+        nsjail_enabled=False, native_tools_enabled=True, file_tools_enabled=True, host_bash_enabled=True,
+        work_commands=object(), file_output_publisher=object(), file_conversion_provider=object(),
+    )
+    inputs = (RunFileInput(uuid4(), attachment, 5, "utf-8"),) if attachment else ()
+    manager.bind_run_file_scope(item.run_id, resource_key, RunFileScope(
+        UUID(item.run_id), tmp_path / "inputs", tmp_path, tmp_path / "outputs", inputs,
+    ))
+    manager.create_execution_sandbox(resource_key, str(tmp_path), session_context={
+        "source_kind": "chat", "channel_type": "web", "account_id": item.account_id,
+        "conversation_id": str(uuid4()), "trigger_message_id": str(uuid4()),
+    })
+    brain = RecordingBrain()
+    durable = DurableAgentActivities(context_bindings=bindings,
+        store=ModelStore(ToolOperationState("started", None)), loader=None, brain=brain,
+        actions=ActionRuntime(sandbox_manager=manager), event_factory=EventFactory(),
+        resource_prep=ResourcePrep(), lifecycle=None, web_tools=object(),
+        capabilities=compose_capabilities(None, services=frozenset({"research", "html", "text"})))
+    try:
+        await durable.model_decision(item)
+        assert [tool["function"]["name"] for tool in brain.payload["tools"]] == [*expected, "respond_directly"]
+        assert brain.payload["tool_choice"] == "required"
+    finally:
+        manager.close()
+
+
+def test_main_code_and_shell_revocation_preserves_worker_capabilities(tmp_path):
+    from sandbox.sandbox_manager import SandboxManager
+
+    manager = SandboxManager(nsjail_enabled=False, native_tools_enabled=True, host_bash_enabled=True)
+    tools = {"fs_read", "fs_write", "fs_edit", "Glob", "Grep", "Bash"}
+    try:
+        for name in ("chat", "work"):
+            sandbox_id = manager.create_execution_sandbox(name, str(tmp_path), session_context={"source_kind": name})
+            sandbox = manager.get_sandbox(sandbox_id)
+            for tool in tools:
+                assert sandbox.get_tool_category(tool) == ("native" if name == "work" else None)
     finally:
         manager.close()
 

@@ -114,6 +114,7 @@ async def setup_tools(
             from resources.embedding import create_embedding_client
             from resources.reranker import create_reranker_client
             from sandbox.tools.retriever import ToolRetriever, ToolVectorStore
+            from sandbox.tools.routing.domains import domain_profiles, scoring_texts
 
             emb_client = create_embedding_client(config.models)
             reranker_client = create_reranker_client(config.models)
@@ -121,6 +122,10 @@ async def setup_tools(
                 ToolVectorStore(persist_path=config.models.tool_rag.persist_path)
             )
             retriever = ToolRetriever(vector_store, emb_client, reranker_client=reranker_client)
+            if policy.mcp.enabled and policy.mcp.domains:
+                tools = {name: spec for name, spec in policy.mcp.tools.items() if policy.allows("main", name)}
+                if tools:
+                    await retriever.warm_domain_profiles(scoring_texts(domain_profiles(policy.mcp.domains), tools))
             logger.info(
                 "Tool RAG enabled: persist=%s top_k=%d reranker=%s",
                 config.models.tool_rag.persist_path,

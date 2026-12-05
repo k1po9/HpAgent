@@ -1,3 +1,5 @@
+from collections.abc import Mapping, Sequence
+
 from .models import (
     RegisteredTool,
     ScoredCandidate,
@@ -33,14 +35,33 @@ class CandidatePolicy:
         ]
 
     @staticmethod
-    def merge(*, always: list[str], front_doors: list[str], semantic: tuple[ScoredCandidate, ...], final_limit: int) -> list[str]:
+    def merge(*, always: list[str], front_doors: list[str], semantic: tuple[ScoredCandidate, ...], final_limit: int,
+              domain_cores: Sequence[str] = (), bundles: Mapping[str, tuple[str, ...] | None] | None = None,
+              skipped_bundles: dict[str, str] | None = None, preferred: Sequence[str] = ()) -> list[str]:
         reserved = list(dict.fromkeys([*always, *front_doors]))
         if len(reserved) > final_limit:
             raise ToolRoutingConfigurationError(
                 "always/front-door reserved tools exceed final tool limit"
             )
-        result = reserved.copy()
-        for name in (c.tool_name for c in semantic):
-            if name not in result and len(result) < final_limit:
-                result.append(name)
-        return result
+        selected = dict.fromkeys(reserved)
+        core_names = set(domain_cores)
+        dependencies: dict[str, None] = {}
+        ordinary: dict[str, None] = {}
+        for name in (*domain_cores, *preferred, *(candidate.tool_name for candidate in semantic)):
+            if name in selected:
+                continue
+            required = bundles.get(name, ()) if bundles is not None else ()
+            additions = {} if required is None else dict.fromkeys(
+                tool for tool in (name, *required) if tool not in selected
+            )
+            if required is None or len(selected) + len(additions) > final_limit:
+                if skipped_bundles is not None and (name in core_names or required != ()):
+                    skipped_bundles[name] = "dependency_unavailable" if required is None else "manifest_limit"
+                continue
+            selected.update(additions)
+            if name in core_names:
+                dependencies.update(dict.fromkeys(tool for tool in additions if tool != name))
+            else:
+                ordinary.update(additions)
+        cores = [name for name in domain_cores if name in selected and name not in reserved]
+        return list(dict.fromkeys([*reserved, *cores, *dependencies, *ordinary]))

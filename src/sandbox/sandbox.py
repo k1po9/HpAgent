@@ -60,7 +60,7 @@ class Sandbox:
     # ── 工具选择 ──────────────────────────────────────────────────────────
 
     async def select_tools(
-        self, query: str, top_k: int = 8
+        self, query: str, top_k: int = 8, *, main_manifests: list[dict[str, Any]] | None = None,
     ) -> ToolSelectionResult:
         """Delegate tool selection using current runtime facts and optional hints.
 
@@ -77,6 +77,7 @@ class Sandbox:
         selected = await self._tool_router.select(
             query=query, hints=hints,
             runtime=self._selection_context_provider.snapshot(), final_limit=top_k,
+            main_manifests=main_manifests,
         )
         return selected
 

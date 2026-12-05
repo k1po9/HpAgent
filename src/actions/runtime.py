@@ -77,6 +77,7 @@ class ActionRuntime:
         resource_key: str,
         execution_id: str,
         group_context_text: str = "",
+        main_manifests: list[dict[str, Any]] | None = None,
     ) -> ToolSelectionResult:
         """Select against fresh hints, context and permissions on every call."""
         self._validate_execution_identity(resource_key, execution_id)
@@ -85,8 +86,9 @@ class ActionRuntime:
             if self._sandbox is None:
                 raise ToolRetrievalError("selection", "sandbox_unavailable")
             sandbox = self._sandbox.get_sandbox_for_execution(resource_key)
+            options = {"main_manifests": main_manifests} if main_manifests is not None else {}
             result = await sandbox.select_tools(
-                self._build_rag_query(user_content, group_context_text), self._tool_rag_top_k
+                self._build_rag_query(user_content, group_context_text), self._tool_rag_top_k, **options,
             )
         except Exception as exc:
             error = retrieval_failure("selection", exc)
@@ -98,6 +100,8 @@ class ActionRuntime:
                   status=result.status, rag_enabled=result.audit.get("rag_enabled"),
                   ordinary_candidate_count=len(result.tool_schemas),
                   tools=[tool.get("function", tool).get("name") for tool in result.tool_schemas],
+                  mcp_routing=result.audit.get("mcp_routing"),
+                  main_intents=result.audit.get("main_intents"),
                   reasons=result.audit.get("reasons", []),
                   elapsed_ms=round((time.monotonic() - started) * 1000))
         return result

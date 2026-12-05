@@ -36,9 +36,9 @@ def main():
         routing = NATIVE_ROUTING_SPECS.get(name)
         if spec.source == "mcp":
             remote = policy.mcp.tools[name]
-            condition = f"MCP 全局、Server 和工具开启，{remote.server} 公布 {remote.remote_name}，文件模式关闭"
+            condition = f"MCP 全局、Server 和工具开启，{remote.server} 公布 {remote.remote_name}"
         elif spec.source == "skill":
-            condition = "Skill 全局和单项开启，Instruction 文件加载成功，文件模式关闭"
+            condition = "Skill 全局和单项开启，Instruction 文件加载成功"
         elif routing is not None and routing.requires_run_file_scope:
             condition = "文件模式开启，当前 Run 文件范围与适用文件"
             if name in native and native[name]["metadata"]["side_effect_class"] != "read_only":
@@ -46,7 +46,7 @@ def main():
             if routing.required_services:
                 condition += "，" + "、".join(sorted(routing.required_services))
         elif routing is not None and routing.requires_workspace:
-            condition = "文件模式关闭，原生代码工具开启，Execution 工作区"
+            condition = "原生代码工具开启，Execution 工作区"
             if routing.capability == "workspace.shell":
                 condition += "，显式 Host Bash 授权"
         elif routing is not None:
@@ -63,6 +63,9 @@ def main():
             condition = "Main Chat 使用 tool_first_v1 协议"
         else:
             raise ValueError(f"unknown tool condition: {name}")
+
+        if spec.source == "native" and name != RESPOND and policy.allows("main", name):
+            condition += "；Main 按请求意图暴露"
 
         cells = []
         for role, surface in columns:

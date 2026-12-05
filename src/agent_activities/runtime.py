@@ -606,10 +606,20 @@ class DurableAgentActivities:
                     if request.final_only and not tool_first:
                         decision = await self.brain.generate_final_decision(messages=model_messages)
                     else:
+                        root_manifests = []
+                        if not is_child and self.capabilities is not None:
+                            root_manifests.extend(self.capabilities.discover(request.source.source_kind))
+                        if not is_child and self.web_tools is not None:
+                            from agent_activities.web_tools import discover as web_manifests
+
+                            root_manifests.extend(tool for tool in web_manifests()
+                                                  if policy.allows(role, tool["function"]["name"]))
+                        options = {"main_manifests": root_manifests} if role == "main" else {}
                         selection = await self.actions.select_tools(
                             user_content=request.objective or self._last_user_content(model_messages),
                             resource_key=self.context_bindings.resource_key(request),
                             execution_id=request.execution_id,
+                            **options,
                         )
                         if selection.status == "failed":
                             raise selection.error or ToolRetrievalError("selection", "selection_failed")
@@ -628,14 +638,9 @@ class DurableAgentActivities:
                         elif request.source.source_kind == "work":
                             if policy.allows(role, DELEGATE_TOOL):
                                 tools = [*tools, DELEGATE_MANIFEST]
-                        if not is_child and self.capabilities is not None:
-                            tools = [*tools, *self.capabilities.discover(request.source.source_kind)]
-                        if not is_child and self.web_tools is not None:
-                            from agent_activities.web_tools import NAMES as WEB_TOOLS
-                            from agent_activities.web_tools import discover as web_manifests
-
-                            tools = [tool for tool in tools if tool_name(tool) not in WEB_TOOLS]
-                            tools.extend(tool for tool in web_manifests() if policy.allows(role, tool_name(tool)))
+                            root_names = {tool_name(tool) for tool in root_manifests}
+                            tools = [tool for tool in tools if tool_name(tool) not in root_names]
+                            tools.extend(root_manifests)
                         if tool_first:
                             from application.main_response import MANIFEST
                             from resources.model_budget_context import current_model_call
@@ -650,6 +655,7 @@ class DurableAgentActivities:
                                   ordinary_candidate_count=len(selection.tool_schemas),
                                   manifest_tool_count=len(tools),
                                   tools=[tool_name(tool) for tool in tools],
+                                  main_intents=selection.audit.get("main_intents"),
                                   reasons=selection.audit.get("reasons", []))
                         model_messages.insert(1 if model_messages and model_messages[0].get("role") == "system" else 0, {
                             "role": "system",

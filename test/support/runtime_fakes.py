@@ -21,7 +21,7 @@ class ExecutionStoreBoundary:
         uow.assert_fence()
 
 
-def install_execution_uow(monkeypatch, *, role="root", tool_names=(), fence_error=None):
+def install_execution_uow(monkeypatch, *, role="root", tool_names=(), fence_error=None, main_protocol=None):
     calls = []
 
     class Transaction:
@@ -45,7 +45,8 @@ def install_execution_uow(monkeypatch, *, role="root", tool_names=(), fence_erro
         def execute(self, sql, params):
             assert self.checked, "execution lookup must follow fencing"
             if 'SELECT input_snapshot FROM runs' in sql:
-                return SimpleNamespace(fetchone=lambda: {'input_snapshot': {}})
+                snapshot = {"main_protocol": main_protocol} if main_protocol else {}
+                return SimpleNamespace(fetchone=lambda: {"input_snapshot": snapshot})
             assert "FROM run_executions" in sql
             account, run, execution, _ = params
             fence = execution_fence.get()

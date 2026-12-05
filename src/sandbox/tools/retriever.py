@@ -391,6 +391,34 @@ class ToolRetriever:
         self._store = vector_store
         self._embedding = embedding_client
         self._reranker = reranker_client
+        self._domain_vectors: dict[str, list[float]] = {}
+
+    async def warm_domain_profiles(self, texts: list[str]) -> None:
+        """Populate the Worker-local cache before accepting requests."""
+        profiles = {}
+        dimension = None
+        for offset in range(0, len(texts), 32):
+            batch = texts[offset:offset + 32]
+            vectors = await self._embedding.embed(batch)
+            dimension = validate_embeddings(vectors, len(batch), dimension)
+            profiles.update((text, self._unit_vector(vector)) for text, vector in zip(batch, vectors, strict=True))
+        self._domain_vectors = profiles
+
+    @staticmethod
+    def _unit_vector(vector: list[float]) -> list[float]:
+        norm = math.hypot(*vector)
+        return [value / norm for value in vector]
+
+    async def prepare_domain_query(self, query: str, texts: list[str]):
+        """Compare one request vector to precomputed profiles and reuse it for retrieval."""
+        vectors = await self._embedding.embed([query])
+        validate_embeddings(vectors, 1)
+        unit = self._unit_vector(vectors[0])
+        scores = {
+            text: min(1.0, max(0.0, sum(x * y for x, y in zip(unit, self._domain_vectors[text], strict=True))))
+            for text in texts
+        }
+        return vectors, scores
 
     async def retrieve(
         self,
@@ -398,6 +426,8 @@ class ToolRetriever:
         *,
         allowed_tool_names: frozenset[str],
         limit: int,
+        query_vectors: list[list[float]] | None = None,
+        intent_documents: dict[str, str] | None = None,
     ) -> SemanticRetrievalResult:
         if not allowed_tool_names:
             return SemanticRetrievalResult(status="no_eligible_tools")
@@ -407,7 +437,7 @@ class ToolRetriever:
                 raise ValueError("semantic fetch limit must be positive")
             fetch_k = min(len(allowed_tool_names), limit * 2 if self._reranker else limit)
             stage = "embedding"
-            vectors = await self._embedding.embed([query])
+            vectors = query_vectors if query_vectors is not None else await self._embedding.embed([query])
             validate_embeddings(vectors, 1)
             stage = "query"
             results = await self._store.query(
@@ -426,12 +456,17 @@ class ToolRetriever:
             scores = {name: round(1.0 - distance, 4) for name, distance in zip(tool_names, distances)}
             chroma = tuple(ScoredCandidate(name, scores[name], rank, query)
                            for rank, name in enumerate(tool_names[:limit], 1))
-            if self._reranker and len(tool_names) > limit:
+            if self._reranker and (len(tool_names) > limit or (intent_documents is not None and len(tool_names) > 1)):
                 stage = "reranker"
                 if len(documents) != len(tool_names):
                     raise ValueError("missing candidate documents")
+                if intent_documents is not None:
+                    documents = [
+                        f"{document}\n{intent_documents.get(name, '')}"
+                        for name, document in zip(tool_names, documents)
+                    ]
                 try:
-                    reranked = await self._reranker.rerank(query, documents, top_n=limit)
+                    reranked = await self._reranker.rerank(query, documents, top_n=min(limit, len(documents)))
                 except Exception as exc:
                     error = retrieval_failure(stage, exc)
                     if error.recoverable:

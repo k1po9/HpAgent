@@ -147,7 +147,7 @@ class SandboxManager:
             }
             sandbox = None
             try:
-                mcp = self._mcp_manager if not self._file_tools_enabled else None
+                mcp = self._mcp_manager
                 registry = ToolRegistry(log_context=fields, mcp_available=mcp.is_tool_available if mcp else None)
 
                 policy = tool_policy()
@@ -178,7 +178,7 @@ class SandboxManager:
                     for tool in tools:
                         register(tool, "native")
 
-                if self._native_tools_enabled and not self._file_tools_enabled:
+                if self._native_tools_enabled:
                     for name, factory in LOCAL_TOOL_FACTORIES.items():
                         if name == "Bash" and not self._host_bash_enabled:
                             continue
@@ -219,7 +219,7 @@ class SandboxManager:
                     for tool in mcp.get_cached_tools():
                         register(tool, "mcp")
 
-                if self._skill_definitions and not self._file_tools_enabled:
+                if self._skill_definitions:
                     from sandbox.tools.skills.engine import build_skill_tool_from_definition
                     for skill_def in self._skill_definitions:
                         if skill_def.get("type") != "instruction":
@@ -245,7 +245,7 @@ class SandboxManager:
                         if self._file_conversion_provider is not None else frozenset()
                     ),
                 )
-                router = ToolRouter(registry, self._retriever)
+                router = ToolRouter(registry, self._retriever, mcp_config=policy.mcp if role == "main" else None)
                 sandbox = Sandbox(
                     workspace_path=workspace_path,
                     tool_registry=registry,

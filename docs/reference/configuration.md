@@ -23,7 +23,7 @@ Research 的冻结提示词保持原值，时钟作为独立 system 消息发送
 | 配置 | 字段与取值 |
 | --- | --- |
 | [Native](../../config/tools/native.yaml) | `tools.<内置工具名>.enabled` 为必填布尔值。每个注册的内置工具恰有一项；工具描述、参数和实现由代码提供。 |
-| [MCP 工具](../../config/tools/mcp.yaml) | 顶层 `enabled` 与 `tools` 必填。每个条目必填 `enabled`、`server`、`remote_name`，可选 `hint`、`enrich`、`side_effect_class`、`idempotency_key_argument`。 |
+| [MCP 工具](../../config/tools/mcp.yaml) | 顶层 `enabled` 与 `tools` 必填，`domains` 可选。每个工具必填 `enabled`、`server`、`remote_name`，可选 `hint`、`enrich`、`side_effect_class`、`idempotency_key_argument`、`domain`、`capability`、`intent_examples`、`depends_on`。 |
 | [Skill](../../config/tools/skills.yaml) | 顶层 `enabled`、`root`、`skills` 必填。每项填 `enabled` 和相对于 `root` 的 `path`；`root` 相对于项目根。 |
 | [Rules](../../config/tools/rules.yaml) | `groups.<组名>` 的 `description`、`tools`、`exposure` 必填。每个角色填写 `description`、`groups`、`grant`。组可以混合工具来源，每个 ID 恰好出现一次。 |
 
@@ -31,13 +31,42 @@ Research 的冻结提示词保持原值，时钟作为独立 system 消息发送
 
 Skill 项路径支持 `<name>.yaml` 和 `<name>/SKILL.md`，ID 用 `skill__` 加文件名或目录名（连字符换成下划线）。YAML 的 `name` 须与文件名一致，Markdown 的 frontmatter `name` 须与目录名一致。Worker 只读取全局和单项均开启的文件；缺失或无效文件会报告配置错误。原生 YAML 的 `type: instruction` 或无 `pipeline` 字段的 `SKILL.md` 可进入目录。
 
-- `roles.<角色>.groups` 决定角色可用组。Main 与 Worker 使用 `grant: configured`，Subagent 使用 `parent_read_only_subset`，固定流程角色使用 `none` 和空组。Main 不获得后台委派和 Work 专用文字发布，Generic Work 不获得 Work 管理或 Main 终结动作。Subagent 还须获得父级实际清单授权，且工具具有可信只读分类。
-- `exposure: existing` 保留工具原有常驻、文件入口和按需选择规则。`always` 使满足运行条件的工具常驻，`semantic` 使用按需选择。根执行追加工具的组使用 `always`。角色允许后仍需满足服务、渠道、文件、分支、预算和本轮选择条件。
+`sandbox.native_tools_enabled` 控制本地工作区工具，`FILE_CAPABILITY_ENABLED` 控制 Web Run 文件工具。MCP 和 Instruction Skill 由各自的来源配置启用，四类工具可以在同一 Execution 中注册。文件工具仍要求对应的渠道、Run 文件作用域和服务。Host Bash 仍需单独授权。注册细节见[工具发现、授权与执行](../architecture/tools.md#声明选择与执行授权)。
+
+- `roles.<角色>.groups` 决定角色可用组。Main 与 Worker 使用 `grant: configured`，Subagent 使用 `parent_read_only_subset`，固定流程角色使用 `none` 和空组。Main 授权覆盖 Work 管理和普通文件工具，Code／Shell 由现有 Worker 或子执行按组获得。Subagent 还须获得父级实际清单授权，且工具具有可信只读分类。
+- `exposure: existing` 保留注册工具原有常驻、文件入口和按需选择规则。`always` 使满足运行条件的工具常驻，`semantic` 使用按需选择。Main 对 Work、文件、联网、Research、HTML 和成果动作额外做请求意图检查。Generic Work 的根工具仍由 Runtime 按角色和服务提供。角色允许后仍需满足服务、渠道、文件、分支、预算和本轮选择条件。
 - 关闭 `respond_directly`，或收回 Main 的 `main_response` 组后，使用 `tool_first_v1` 的 Main Run 会在发模型请求前报工具策略拒绝。该协议需要可信回答回执来提交终态。
 
 在仓库根执行 `python scripts/check/tool-permission-matrix.py` 查看 Markdown 权限矩阵。矩阵使用实际配置和内置目录，展示 Web Main、QQ Main、Generic Work、Subagent 的开关、角色、渠道和父级授权条件。MCP 是否公布工具和 Skill 是否成功加载以 Worker 启动结果为准。
 
 新工具操作按当前配置授权。已提交回执可复用。关闭专业能力后，模型与固定父流程的新调用准入均拒绝；已登记的调用保留原有恢复契约，Temporal 仍登记恢复所需的 Workflow 与 Activity。工具提示词单独维护。[角色提示词](../../config/prompts/agents.yaml)
+
+### Main 的 MCP 领域与依赖
+
+管理员在 `mcp.yaml` 定义领域。每个领域有 `name`、`description`，可填 `keywords`、`keyword_patterns` 和 `examples`。关键词可写字符串（默认权重 0.30）或 `{text, weight}`，正则使用 `{pattern, weight}`。权重范围是 `(0, 1]`，K 取命中的最高权重。未知或无效字段在启动时拒绝。声明 `domain` 的工具必须填写 `capability`。`intent_examples` 同时用于领域意图评分和领域内重排，工具开关和 Rules 授权仍独立生效。
+
+E 使用领域描述与示例合并文本的余弦相似度，余弦相似度裁剪到 `[0, 1]`。I 取该 Execution 已授权且可运行的领域工具最高分。单工具 I 按能力相似度的 40% 与最佳示例相似度的 60% 加权，无示例时使用能力相似度。综合分和意图分按[工具路由](../architecture/tools.md#声明选择与执行授权)的固定阈值判断。回退时，K 大于 0 或 E／I 至少一项达到 0.62 视为请求已关联到配置领域。
+
+~~~yaml
+domains:
+  transport.rail:
+    name: 铁路出行
+    description: 查询 12306 班次与余票。
+    keywords: [高铁, 火车, {text: 余票, weight: 0.9}]
+    keyword_patterns: [{pattern: '查询.{0,12}高铁票', weight: 1.0}]
+    examples: [查北京到上海的直达高铁票]
+tools:
+  mcp__12306__get_tickets:
+    enabled: true
+    server: 12306-mcp
+    remote_name: get-tickets
+    domain: transport.rail
+    capability: 查询直达列车班次和余票
+    intent_examples: [只查直达高铁票]
+    depends_on: [mcp__12306__get_station_code_by_names, mcp__12306__get_current_date]
+~~~
+
+示例中的依赖 ID 需要在同一文件声明。未知领域、未知依赖、重复依赖和依赖环会阻止配置加载。ALWAYS 工具不能声明依赖。前置工具需要当前角色授权且实际可运行。直达和中转查询公布的 Schema 接受中文地名或站码，具体站名可以先查站码，相对日期可先查当前日期。高德路线使用经纬度，因此路线工具声明地理编码依赖。配置生效方式和名额不足时的处理见[工具路由](../architecture/tools.md#声明选择与执行授权)。
 
 上线前的取值检查归[部署指南](../operations/deployment.md#启动前检查)，Compose 可插值的全部变量集中在[.env.example](../../.env.example)。本页维护各配置入口的语义。
 
@@ -343,7 +372,8 @@ API/Worker 在基础设施 I/O 前校验；消费者仍在原准入/资源申请
 命令入口使用 `observe`，共享 Worker ResourcePool 和 Work due loop 使用 `enforce`；
 Compose 对主 Worker/API 显式传入 `enforce`。这里保持原行为，不将一个入口的缺省套用到其他入口。
 
-新 Work 的有限预算默认值定义在 [`work_budget.py`](../../src/resources/work_budget.py)，Run 默认值来自 admission。已有预算不能通过改默认配置追改；使用带 Work / budget version、幂等和审计的 budget 命令。模型额度锁顺序为 Account/day → Work → Run，三个账本一次事务预留。RUN_BUDGET_MODE 不能当作提升 Account entitlement 的开关。
+Web / QQ 聊天准入为每个新 Run 冻结预算。默认上限为输入 130,000、输出 20,000、合计 150,000 Token，最终回复保护额度为 1,024 Token，具体默认值见 [Chat 准入](../../src/application/chat/dependencies.py)。
+新 Work 的有限预算默认值定义在 [`work_budget.py`](../../src/resources/work_budget.py)。已有预算不能通过改默认配置追改；使用带 Work / budget version、幂等和审计的 budget 命令。模型额度锁顺序为 Account/day → Work → Run，三个账本一次事务预留。RUN_BUDGET_MODE 不能当作提升 Account entitlement 的开关。
 
 ## 模型协议与超时
 
