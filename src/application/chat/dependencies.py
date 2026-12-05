@@ -72,9 +72,9 @@ class ChatCommandDependencies:
         self.budget_limits = dict(
             budget_limits
             or {
-                "model_input_tokens": 80000,
+                "model_input_tokens": 130_000,
                 "model_output_tokens": 20000,
-                "model_total_tokens": 100000,
+                "model_total_tokens": 150_000,
                 "model_calls": 20,
                 "tool_calls": 20,
                 "bytes_scanned": 512 * 1024 * 1024,
